@@ -112,3 +112,13 @@ export const ENV_FIELDS: { key: keyof Env; label: string; initial: number; optio
 // ---- 목표 전투력 ----
 /** 레이드 보상 단계가 바뀌는 전투력(로펙 표기). 2~9단계 */
 export const REWARD_POWER = [1100, 2200, 4750, 6100, 7500, 9600, 12700, 16100];
+
+// ---- 직업 문양: 공식 홈페이지 전투정보실의 파일 이름 ----
+export const JOB_EMBLEM: Record<string, string> = {
+  디스트로이어: 'destroyer', 워로드: 'warlord', 버서커: 'berserker', 홀리나이트: 'holyknight', 슬레이어: 'berserker_female', 발키리: 'holyknight_female',
+  배틀마스터: 'battle_master', 인파이터: 'infighter', 기공사: 'force_master', 창술사: 'lance_master', 스트라이커: 'battle_master_male', 브레이커: 'infighter_male',
+  데빌헌터: 'devil_hunter', 블래스터: 'blaster', 호크아이: 'hawk_eye', 스카우터: 'scouter', 건슬링어: 'devil_hunter_female',
+  바드: 'bard', 서머너: 'summoner', 아르카나: 'arcana', 소서리스: 'elemental_master',
+  블레이드: 'blade', 데모닉: 'demonic', 리퍼: 'reaper', 소울이터: 'soul_eater',
+  도화가: 'yinyangshi', 기상술사: 'weather_artist', 환수사: 'alchemist', 차원술사: 'dimension_master', 가디언나이트: 'dragon_knight',
+};

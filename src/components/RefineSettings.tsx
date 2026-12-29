@@ -10,7 +10,7 @@ const replace = (list: number[], i: number, v: number) => list.map((x, j) => (j 
 export function RefineSettings({ state, update }: { state: AppState; update: Update }) {
   const { mat, h } = state;
   return (
-    <Section title="재련 재료" note="가진 수량만큼은 비용에서 뺍니다. 귀속 재료도 넣으세요. 가격은 API로 불러오면 거래소 최저가로 채워집니다.">
+    <Section tint title="재련 재료" note="가진 수량만큼은 비용에서 뺍니다. 귀속 재료도 넣으세요. 가격은 API로 불러오면 거래소 최저가로 채워집니다.">
       <table className="mats" id="mats">
         <thead><tr><th>재료</th><th>개당 가격</th><th>가진 수량</th></tr></thead>
         <tbody>

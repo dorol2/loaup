@@ -11,6 +11,7 @@ import { Loader } from './components/Loader';
 import { Notes } from './components/Notes';
 import { OptionTables } from './components/OptionTables';
 import { Plan } from './components/Plan';
+import { RefineDetail } from './components/RefineDetail';
 import { RefineSettings } from './components/RefineSettings';
 import { Roster } from './components/Roster';
 import { RoutePlan } from './components/RoutePlan';
@@ -48,7 +49,6 @@ export function App() {
           <Loader key={app.loadedName} app={app} />
         </CharacterStatus>
         <EffectSummary st={st} />
-        <RefineSettings state={app.state} update={update} />
         <Settings env={app.state.e} update={update} />
       </main>
       {tab === 'up' && (
@@ -65,6 +65,12 @@ export function App() {
           <BudgetPlan st={st} input={app.state} update={update} />
           <GoalTable st={st} input={app.state} update={update} />
           <ScrollCompare st={st} input={app.state} update={update} />
+        </main>
+      )}
+      {tab === 'refine' && (
+        <main>
+          <RefineDetail st={st} input={app.state} update={update} />
+          <RefineSettings state={app.state} update={update} />
         </main>
       )}
       {tab === 'roster' && <main><Roster app={app} /></main>}

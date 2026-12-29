@@ -1,3 +1,4 @@
+import { JOB_EMBLEM } from '../lib/data';
 import { useState, type InputHTMLAttributes, type ReactNode } from 'react';
 
 type NumberProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & {
@@ -47,6 +48,20 @@ export function Select({ value, options, onPick, ...rest }: {
         <option key={v} value={v}>{name}</option>
       ))}
     </select>
+  );
+}
+
+/** 직업 문양과 이름. 문양은 저장소에 두지 않고 공식 서버의 그림을 그대로 불러온다 */
+export function JobMark({ job }: { job: string }) {
+  const [failed, setFailed] = useState(false);
+  const file = JOB_EMBLEM[job];
+  return (
+    <span className="job">
+      {file && !failed && (
+        <img src={`https://cdn-lostark.game.onstove.com/2018/obt/assets/images/common/thumb/emblem_${file}.png`} alt="" width={26} height={26} onError={() => setFailed(true)} />
+      )}
+      {job}
+    </span>
   );
 }
 

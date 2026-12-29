@@ -90,7 +90,14 @@ summary { cursor: pointer; min-height: 44px; padding-top: 10px; }
 .cell label { font-size: 13px; margin-top: 6px; }
 
 /* 원정대 */
-.members td:first-child small { display: block; color: var(--soft); font-size: 14px; font-weight: 400; }
+.job { vertical-align: middle; display: inline-flex; align-items: center; gap: 7px; margin-right: 12px; color: var(--soft); font-size: 15px; font-weight: 400; white-space: nowrap; }
+.members td:first-child b { vertical-align: middle; }
+.job img { width: 30px; height: 30px; padding: 3px; border-radius: 50%; background: var(--accent); object-fit: contain; }
+h1 .job { font-size: 17px; }
+h1 #who { vertical-align: middle; }
+.answer { font-size: 22px; line-height: 1.45; margin-top: 18px; }
+.answer b { color: var(--accent); }
+.attempts .on td { background: #f3f0f9; }
 .members .act { width: 110px; }
 .members tr[aria-current] td:first-child b { color: var(--accent); }
 
@@ -136,6 +143,7 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 @media (max-width: 600px) {
   .scroll table { font-size: 14px; }
   .scroll .name { white-space: normal; position: sticky; left: 0; background: var(--bg); min-width: 88px; }
+  .members .job { display: flex; margin: 0 0 2px; }
   .candidates thead { display: none; }
   .candidates tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .candidates td { border: 0; padding: 2px 0; }

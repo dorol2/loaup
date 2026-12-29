@@ -1,7 +1,7 @@
 import { ENGRAVING_GAIN, GEM_GAIN, MAX_PHASE, PHASE_STEP, REFINE_PARTS, SLOTS, refineGain } from './data';
 import { gold, nf } from './format';
 import { averageLines, bestOfN, infuseCost, linesValue, phaseMultiplier, triesToNextPhase } from './infusion';
-import { boosterName, refineCost } from './refine';
+import { boostLabel, refinePlan } from './refine';
 import { characterOf, withCharacter } from './state';
 import type { AppState, Character, GainKind, PlanStep, Tag } from './types';
 
@@ -76,10 +76,10 @@ export function candidates(st: AppState): Candidate[] {
   REFINE_PARTS.forEach((name, i) => {
     const lv = h.ref[i];
     if (lv == null || lv > 24) return;
-    const r = refineCost(i, lv, h.art[i] ?? 0, st.mat);
+    const r = refinePlan(i, lv, h.art[i] ?? 0, st.mat);
     add({
       id: `r${i}-${lv}`, kind: '재련', gainKind: refineKind(i), tag: '천장', name: `${name} ${lv}→${lv + 1}단계`, gain: refineGain(i, lv), cost: r.cost,
-      tip: `평균 ${r.mean.toFixed(1)}번, ${boosterName(i)} ${r.boost ? '사용' : '없이'}, 장기백 ${gold(r.worst)}`,
+      tip: `평균 ${r.mean.toFixed(1)}번, ${boostLabel(i, r)}, 장기백 ${gold(r.worst)}`,
       apply: (p) => {
         const next = editCharacter(p, (c) => { c.ref[i] = lv + 1; });
         return {

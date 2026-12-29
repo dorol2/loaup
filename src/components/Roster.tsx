@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { nf } from '../lib/format';
 import type { AppModel } from '../useApp';
-import { Section } from './fields';
+import { JobMark, Section } from './fields';
 
 /** 원정대 캐릭터의 아이템 레벨과 전투력. 고르면 그 캐릭터를 불러온다 */
 export function Roster({ app }: { app: AppModel }) {
@@ -36,7 +36,7 @@ export function Roster({ app }: { app: AppModel }) {
             <tbody>
               {roster.filter((x) => x.server === server).map((x) => (
                 <tr key={x.name} aria-current={x === me || undefined}>
-                  <td><b>{x.name}</b><small>{x.job}</small></td>
+                  <td><JobMark job={x.job} /><b>{x.name}</b></td>
                   <td>{nf.format(x.itemLevel)}</td>
                   <td>{powers[x.name] ? <b>{nf.format(powers[x.name])}</b> : '–'}</td>
                   <td className="act">

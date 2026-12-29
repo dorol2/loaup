@@ -1,4 +1,3 @@
-import { REFINE_PARTS } from './data';
 import type { Materials } from './types';
 
 /** 재련 재료. Materials의 가격과 보유 수량도 이 순서를 따른다 */
@@ -38,47 +37,134 @@ const BRACER_RATE = steps([[0.3, 5], [0.2, 5], [0.1, 5], [0.06, 5], [0.03, 5]]);
 /** 실패 1회에 쌓이는 장인의 기운 = 성공률 ÷ 2.15. 100%가 되면 다음 시도는 반드시 성공한다 */
 const ARTISAN = 2.15;
 
-/** 성공까지의 평균 시도, 불씨를 넣는 평균 시도(확정 시도에는 넣지 않는다), 최대 시도 */
-export function refineTries(rate: number, artisan = 0) {
-  let reach = 1, mean = 0, boosted = 0, worst = 0;
-  for (let art = artisan / 100; ; art += rate / ARTISAN) {
-    worst++;
-    mean += reach;
-    if (art >= 1 - 1e-9) return { mean, boosted, worst };
-    boosted += reach;
-    reach *= 1 - rate;
-    if (reach < 1e-12) return { mean, boosted, worst };
-  }
+/** 선택 재료(불씨, 바늘)를 넣는 방법 */
+export type BoostMode = 'best' | 'none' | 'always';
+
+export interface Attempt {
+  artisan: number; // 이번 시도 전 장인의 기운(%)
+  rate: number;
+  boost: boolean;
+  done: number; // 이번 시도까지 성공할 확률
+  total: number; // 이번 시도에서 끝났을 때 쓴 골드
 }
 
-export interface RefineCost {
-  cost: number;
+export interface RefinePlan {
+  attempts: Attempt[];
+  mean: number; // 평균 시도
+  cost: number; // 평균 비용
+  unlucky: number; // 운 나쁜 10%가 넘기는 비용
   worst: number; // 장기백까지 갔을 때의 비용
-  mean: number;
-  boost: boolean;
   used: number[]; // 재료별 평균 사용량
 }
 
-/** level → level+1 평균 비용. 불씨(바늘)를 쓰는 쪽과 안 쓰는 쪽 중 싼 쪽을 고른다 */
-export function refineCost(part: number, level: number, artisan: number, mat: Materials): RefineCost {
-  const [gold, stone, fusion, booster] = (part === 0 ? WEAPON : part === 1 ? BRACER : ARMOR)[level];
-  const rate = (part === 1 ? BRACER_RATE : RATE)[level];
+const typeOf = (part: number) => Math.min(part, 2);
+const tableOf = (part: number) => [WEAPON, BRACER, ARMOR][typeOf(part)];
+export const baseRate = (part: number, level: number) => (part === 1 ? BRACER_RATE : RATE)[level];
+export const boosterName = (part: number) => (part < 2 ? '불씨' : '바늘');
+
+const memo = new Map<string, RefinePlan>();
+
+/**
+ * level→level+1 재련. 'best'는 시도마다 선택 재료를 넣을지 말지를 뒤에서부터 계산해 평균 비용이 가장 싼 쪽을 고른다.
+ * 실패하면 다음 상태가 하나로 정해지므로 넣지 않은 실패 i번, 넣은 실패 j번이면 장인의 기운과 쓴 재료를 모두 알 수 있다
+ */
+export function refinePlan(part: number, level: number, artisan: number, mat: Materials, mode: BoostMode = 'best'): RefinePlan {
   const stoneId = part < 2 ? 0 : 1;
   const boosterId = part < 2 ? 3 : 4;
-  const options = [false, true].map((boost) => {
-    const t = refineTries(Math.min(1, boost ? rate * 2 : rate), artisan);
-    const amounts = (tries: number, boosted: number) => {
-      const a = [0, 0, fusion * tries, 0, 0];
-      a[stoneId] = stone * tries;
-      if (boost) a[boosterId] = booster * boosted;
-      return a;
-    };
-    const price = (tries: number, boosted: number) =>
-      gold * tries + amounts(tries, boosted).reduce((s, n, i) => s + Math.max(0, n - (mat.own[i] ?? 0)) * mat.price[i], 0);
-    return { cost: price(t.mean, t.boosted), worst: price(t.worst, t.worst - 1), mean: t.mean, boost, used: amounts(t.mean, t.boosted) };
-  });
-  return options[0].cost <= options[1].cost ? options[0] : options[1];
+  const ids = [stoneId, 2, boosterId];
+  const own = ids.map((k) => mat.own[k] ?? 0);
+  const price = ids.map((k) => mat.price[k]);
+  const key = [typeOf(part), level, artisan, own, price, mode].join();
+  const hit = memo.get(key);
+  if (hit) return hit;
+
+  const [gold, stone, fusion, booster] = tableOf(part)[level];
+  const p = baseRate(part, level);
+  const p2 = Math.min(1, p * 2);
+  const start = artisan / 100;
+  const step = p / ARTISAN;
+  const sure = (u: number) => start + u * step >= 1 - 1e-9;
+  let units = 0; // 확정까지 남은 기운. 안 넣은 실패가 1, 넣은 실패가 2
+  while (!sure(units)) units++;
+
+  // 지금까지 tries번 시도했고 그중 boosted번 넣었을 때 쓴 골드. 가진 재료를 먼저 쓴다
+  const spent = (tries: number, boosted: number) =>
+    gold * tries + Math.max(0, stone * tries - own[0]) * price[0] + Math.max(0, fusion * tries - own[1]) * price[1] + Math.max(0, booster * boosted - own[2]) * price[2];
+
+  let choose: (i: number, j: number) => boolean = () => mode === 'always';
+  if (mode === 'best') {
+    // 가진 재료가 없으면 남은 기운만으로 답이 정해진다
+    const free = own.every((n) => n === 0);
+    const width = units + 2;
+    const value = new Map<number, number>();
+    const pick = new Set<number>();
+    const id = (i: number, j: number) => (free ? i + 2 * j : i * width + j);
+    const solve = (i: number, j: number): number => value.get(id(i, j))!;
+    for (let u = units + 1; u >= 0; u--)
+      for (let j = free ? 0 : Math.floor(u / 2); j >= 0; j--) {
+        const i = u - 2 * j;
+        const n = i + j;
+        if (sure(u)) {
+          value.set(id(i, j), spent(n + 1, j) - spent(n, j));
+          continue;
+        }
+        const plain = spent(n + 1, j) - spent(n, j) + (1 - p) * solve(i + 1, j);
+        const boost = spent(n + 1, j + 1) - spent(n, j) + (1 - p2) * (free ? value.get(u + 2)! : solve(i, j + 1));
+        if (boost < plain - 1e-6) pick.add(id(i, j));
+        value.set(id(i, j), Math.min(plain, boost));
+      }
+    choose = (i, j) => pick.has(id(i, j));
+  }
+
+  const attempts: Attempt[] = [];
+  const used = mat.price.map(() => 0);
+  let reach = 1, mean = 0, cost = 0, unlucky = 0, i = 0, j = 0;
+  for (;;) {
+    const u = i + 2 * j;
+    const last = sure(u);
+    const boost = !last && choose(i, j);
+    const rate = last ? 1 : boost ? p2 : p;
+    const total = spent(i + j + 1, j + +boost);
+    const done = last ? 1 : 1 - reach * (1 - rate);
+    attempts.push({ artisan: Math.min(100, (start + u * step) * 100), rate, boost, done, total });
+    mean += reach;
+    used[stoneId] += stone * reach;
+    used[2] += fusion * reach;
+    if (boost) used[boosterId] += booster * reach;
+    cost += reach * rate * total;
+    if (!unlucky && done >= 0.9 - 1e-9) unlucky = total;
+    if (rate >= 1) break;
+    reach *= 1 - rate;
+    if (boost) j++;
+    else i++;
+  }
+  const plan = { attempts, mean, cost, unlucky, worst: attempts.at(-1)!.total, used };
+  if (memo.size > 3000) memo.clear();
+  memo.set(key, plan);
+  return plan;
 }
 
-export const boosterName = (part: number) => (part < 2 ? '불씨' : '바늘');
-export const partName = (part: number) => REFINE_PARTS[part];
+/** 선택 재료를 언제 넣는지 한 줄로 */
+export function boostLabel(part: number, plan: RefinePlan): string {
+  const name = boosterName(part);
+  const tries = plan.attempts.filter((x) => x.rate < 1);
+  const n = tries.filter((x) => x.boost).length;
+  if (!n) return `${name} 없이`;
+  if (n === tries.length) return `${name} 매번`;
+  const run = tries.findIndex((x) => !x.boost);
+  if (run === n) return `${name} ${n}번째 시도까지`;
+  return `${name} ${n}번 (시도별 표 참고)`;
+}
+
+/** 여러 단계를 이어서 올릴 때. 장인의 기운은 첫 단계에만 있고, 가진 재료는 앞 단계부터 쓴다 */
+export function refineRange(part: number, from: number, to: number, artisan: number, mat: Materials, mode: BoostMode = 'best') {
+  let own = mat.own;
+  const rows: { level: number; plan: RefinePlan }[] = [];
+  for (let level = from; level < to; level++) {
+    const plan = refinePlan(part, level, level === from ? artisan : 0, { ...mat, own }, mode);
+    own = own.map((n, k) => Math.max(0, n - plan.used[k]));
+    rows.push({ level, plan });
+  }
+  const sum = (f: (x: RefinePlan) => number) => rows.reduce((s, x) => s + f(x.plan), 0);
+  return { rows, cost: sum((x) => x.cost), worst: sum((x) => x.worst), mean: sum((x) => x.mean), used: MATERIALS.map((_, k) => sum((x) => x.used[k])) };
+}

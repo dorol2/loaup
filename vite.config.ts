@@ -8,7 +8,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   'font-src https://fonts.gstatic.com',
   'connect-src https://developer-lostark.game.onstove.com',
-  "img-src 'self' data:",
+  "img-src 'self' data: https://cdn-lostark.game.onstove.com",
   "base-uri 'none'",
   "form-action 'none'",
 ].join('; ');
