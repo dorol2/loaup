@@ -6,7 +6,7 @@ const BASE={b:[[.33,.45,.56,1.11,1.5],[.24,.32,.4,1.11,1.5],[520,690,860,1730,32
 a:[[.11,.15,.18,.37,.5],[.08,.11,.14,.37,.5],[170,230,280,570,1080],[850,1130,1410,2830,5670]]};
 const STEP={b:.233,a:.078},GOLD={b:3000,a:1000};
 const SL=[['성물','b'],['인장','b'],['목걸이','a'],['귀걸이 1','a'],['귀걸이 2','a'],['반지 1','a'],['반지 2','a'],['팔찌','a']];
-const ENV=[['pa','장신구 마력핵 가격',255],['pb','보구 마력핵 가격',718],['bundle','가격의 묶음 수량',10,[1,10,100]],['mod','변성 사용',0,[[0,'안 씀'],[3,'3회까지']]],['pc','마력 제어기 1개 가치',0],['atk','내 기본 공격력',700000],['stat','내 힘·민첩·지능',1800000],['w0','스킬 위력 1%의 가치',1],['w1','스킬 피해 1%의 가치',1]];
+const ENV=[['pa','장신구 마력핵 가격',255],['pb','보구 마력핵 가격',718],['bundle','가격의 묶음 수량',10,[1,10,100]],['mod','변성 사용',0,[[0,'안 씀'],[3,'3회까지']]],['pc','마력 제어기 1개 가치',0],['atk','내 기본 공격력',700000],['stat','내 힘·민첩·지능',1800000],['w0','스킬 위력 1%의 가치',1.21],['w1','스킬 피해 1%의 가치',1]];
 const sample=()=>({v:1,s:[[5,0,2,20,20],[4,0,7,12,20],[5,0,7,20,20],[3,0,1,20,20],[2,0,20,20,20],[4,0,8,17,20],[1,0,20,20,20],[4,0,3,6,20]],
 e:Object.fromEntries(ENV.map(x=>[x[0],x[2]])),budget:1000000,gtype:'a',gmod:'0',c:{slot:4,p:8,l0:8,l1:7,l2:20,price:300000}});
 let S;
@@ -78,7 +78,7 @@ document.addEventListener('input',e=>{const id=e.target.id,x=Math.max(0,+e.targe
  else if(id.startsWith('c-'))S.c[id.slice(2)]=x;
  else if(id=='budget')S.budget=x;else if(id=='gtype'||id=='gmod')S[id]=e.target.value;else return;
  clearTimeout(tm);tm=setTimeout(calc,120)});
-$('clear').onclick=()=>{S.s=SL.map(()=>[1,0,20,20,20]);S.h.bad=[];form();calc()};
+$('clear').onclick=()=>{S.h.demo=0;S.s=SL.map(()=>[1,0,20,20,20]);S.h.bad=[];form();calc()};
 $('sample').onclick=()=>{S.s=sample().s;S.h=demo();form();calc()};
 // ---- 종합 추천: 전투력 1%당 골드 ----
 const RS=['무기','완갑','투구','견갑','상의','하의','장갑','허리띠'];
@@ -88,7 +88,7 @@ const RGAIN={w:.5,a:.157};
 const RCOST={17:638674,18:673986,19:1339309,20:1411368,21:2263559,22:2377355,23:5028033,24:5255238};
 // 보석 1개를 한 레벨 올릴 때 전투력 %. 1부(2025-07) 분석값
 const GGAIN={6:.76,7:.8,8:.79,9:.78};
-const EGAIN=.62; // 각인 +0.75%p를 기존 피해 증가 약 21% 위에 더했을 때
+const EGAIN=.64; // 각인 1단계당 전투력 %. 2부 표본 분석값(로아 저울)
 const demo=()=>({ref:[18,12,17,17,17,17,17,10],eng:[['원한',4,3],['돌격대장',4,3],['예리한 둔기',3,2],['아드레날린',2,2],['저주받은 인형',1,1]],
  gem:[8,8,8,8,7,7,7,7,7,7,7],ov:{},my:[],cp:3000,m:{gem:{},book:{}},est:1,demo:1,bad:[]});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -123,13 +123,15 @@ function tables(){const t=$('ot').value,p=+$('op').value,f=x=>x.toFixed(x<.1?3:2
 $('op').innerHTML=Array.from({length:11},(_,i)=>`<option value="${i+1}"${i==10?' selected':''}>${i+1}위상</option>`).join('');
 for(const i of['ot','op','pt'])$(i).onchange=tables;
 const LABEL={'확률 기반':'','추정':'추정','직접 입력':'입력','입력 필요':''};
+function status(){const h=S.h,box=(n,v,sub='',x)=>`<div${x?' class="x"':''}>${esc(n)}<b>${esc(v)}</b>${sub}</div>`;
+ $('who').textContent=h.demo?'예시 캐릭터':store.get('last')||'내 캐릭터';$('cpv').textContent=nf.format(h.cp);
+ $('v-ref').innerHTML=RS.map((n,i)=>h.ref[i]==null?box(n,'못 읽음','',1):box(n,'+'+h.ref[i])).join('');
+ $('v-inf').innerHTML=S.s.map((s,i)=>h.bad.includes(i)?box(SL[i][0],'못 읽음','',1):box(SL[i][0],s[0]+'위상',s.slice(2).map(x=>`<i>${x>19?'그 외':KN[x/5|0]+' '+GN[x%5]}</i>`).join(''))).join('');
+ const e=h.eng.filter(x=>x[0]);$('v-eng').innerHTML=e.length?e.map(x=>box(x[0],'유물 '+x[1]+'단계',`<i>슬롯 ${x[2]}단계</i>`)).join(''):box('각인','못 읽음','',1);
+ const c={};h.gem.forEach(L=>c[L]=(c[L]||0)+1);const G=Object.entries(c).sort((a,b)=>b[0]-a[0]);
+ $('v-gem').innerHTML=G.length?G.map(([L,n])=>box(L+'레벨',n+'개')).join(''):box('보석','못 읽음','',1)}
 function hub(){
- tables();const h=S.h,all=cands(),ok=all.filter(x=>x.g>0&&x.c>0&&(h.est||x.src!=='추정')).sort((a,b)=>a.c/a.g-b.c/b.g),M=ok[0];
- $('demo').hidden=!h.demo;
- if(M){$('pick').textContent=M.name;$('why').textContent=`${M.kind}. 약 ${g(M.c)} 골드로 전투력 +${M.g.toFixed(2)}%, 1%당 ${g(M.c/M.g)} 골드입니다.${M.src==='추정'?' 추정치가 들어 있으니 게임에서 전투력 변화를 확인하세요.':''}`}
- else{$('pick').textContent='값이 필요합니다';$('why').textContent='캐릭터를 불러오거나 아래 후보에 비용을 넣어 주세요.'}
- const best=M?M.g/M.c:1;
- $('rank').innerHTML=ok.slice(0,8).map(x=>`<div class="row hub"><b>${esc(x.name)}<small>${esc(x.kind)}${LABEL[x.src]?' · '+LABEL[x.src]:''}</small></b><span class="track"><i style="width:${x.g/x.c/best*100}%"></i></span><span>${g(x.c/x.g)}</span></div>`).join('');
+ tables();status();const h=S.h,all=cands().filter(x=>h.est||x.src!=='추정');
  const wait=all.filter(x=>!(x.g>0&&x.c>0)),rows=[...all.filter(x=>x.g>0&&x.c>0).sort((a,b)=>a.c/a.g-b.c/b.g),...wait];
  if(!$('all').contains(document.activeElement)||document.activeElement.tagName!=='INPUT')$('all').innerHTML=rows.map(x=>`<tr><td><b>${esc(x.name)}</b><br><span class="note">${esc(x.kind)} · ${esc(x.g>0&&x.c>0?x.src:'입력 필요')} · ${esc(x.tip)}</span></td><td data-l="전투력 %">${x.my>=0?x.g.toFixed(2):`<input id="og-${esc(x.id)}" aria-label="${esc(x.name)} 전투력 증가 %" type="number" min="0" step="any" inputmode="decimal" value="${x.g?+x.g.toFixed(3):''}">`}</td><td data-l="골드">${x.my>=0?g(x.c):`<input id="oc-${esc(x.id)}" aria-label="${esc(x.name)} 비용" type="number" min="0" step="any" inputmode="numeric" value="${x.c?Math.round(x.c):''}">`}</td><td data-l="1%당">${x.g>0&&x.c>0?`<b>${g(x.c/x.g)}</b>`:'–'}${x.my>=0?`<br><button type="button" data-del="${x.my}">삭제</button>`:''}</td></tr>`).join('');
  const e=h.eng.filter(x=>x[0]&&x[2]<7).sort((a,b)=>a[2]-b[2])[0];
@@ -286,6 +288,8 @@ $('forget').onclick=()=>{key='';store.del('key');view();say('키를 삭제했습
 $('raw').onclick=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(failed,null,1));say('복사했습니다. API 키는 들어 있지 않습니다.')}catch{say('복사하지 못했습니다.',true)}};
 
 const saved=store.get('state');S=saved&&saved.v===1?saved:sample();S.h={...demo(),...S.h};
+// 예전 기본값(1)으로 저장된 스킬 위력 가치를 한 번만 2부 분석값으로 올린다
+if(!S.coef){if(S.e.w0===1)S.e.w0=1.21;S.coef=2}
 $('char').value=store.get('last')||'';view();form();calc();
 if(key&&$('char').value)run(true,false);
 }
