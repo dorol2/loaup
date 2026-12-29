@@ -203,19 +203,33 @@ function infusion(tip,t){
   const g=grade(line,t,k,v,p);if(g<0)return null;out.push(k*5+g)}
  return out.length===3?{p,l:out}:null}
 
+// 보석 레벨: Level 필드, 이름, 툴팁 순으로 찾는다. 하나도 없으면 확인용 원본을 남긴다
+function gemLevel(o){
+ if(!o||typeof o!=='object')return 0;
+ const txt=v=>String(typeof v==='string'?v:JSON.stringify(v??'')).replace(/<[^>]*>/g,''),ok=n=>n>0&&n<13?n:0;
+ for(const[k,v]of Object.entries(o))if(/level/i.test(k)&&ok(parseInt(txt(v).replace(/^\D+/,''))))return parseInt(txt(v).replace(/^\D+/,''));
+ for(const[k,v]of Object.entries(o)){if(!/name|tooltip/i.test(k))continue;
+  const m=txt(v).match(/(\d+)\s*레벨[^\d"]{0,12}보석|보석[^\d"]{0,8}(\d+)\s*레벨|보석 레벨\D{0,4}(\d+)/);if(m&&ok(+(m[1]||m[2]||m[3])))return+(m[1]||m[2]||m[3])}
+ return 0}
+function gems(sk){
+ const list=Array.isArray(sk)?sk:Object.values(sk||{}).find(Array.isArray)||[],raw=[];
+ for(const x of list)for(const[k,v]of Object.entries(x||{}))if(/gem/i.test(k)&&v)raw.push(...[].concat(v));
+ const gem=raw.map(gemLevel).filter(Boolean);
+ return{gem,gemRaw:gem.length?null:{skills:list.length,keys:Object.keys(list[0]||{}),gems:raw.length,first:JSON.stringify(raw[0]??null).slice(0,3000)}}}
+
 async function loadChar(force){
  const name=$('char').value.trim();if(!name)return say('캐릭터 이름을 입력하세요.',true);
- const c=await cached('char2:'+name,CHAR_TTL,force,async()=>{
-  const u='/armories/characters/'+encodeURIComponent(name),lv=x=>x&&+(x.Level||(String(x.Name||'').match(/(\d+)\s*레벨/)||[])[1]||0);
+ const c=await cached('char3:'+name,CHAR_TTL,force,async()=>{
+  const u='/armories/characters/'+encodeURIComponent(name);
   const opt=p=>call(u+p).catch(e=>{if(/HTTP/.test(e.message))return null;throw e});
   const[eq,pr,en,sk]=await Promise.all([call(u+'/equipment'),call(u+'/profiles'),opt('/engravings'),opt('/combat-skills')]);
   if(!eq&&!pr)throw Error('캐릭터를 찾지 못했습니다. 이름을 확인하세요.');
   return{eq:(eq||[]).map(e=>{const T=KO[String(e.Type).toLowerCase()]||e.Type;return{Type:T,lv:e.EnhanceLevel,Tooltip:/성물|인장|목걸이|귀걸이|반지|팔찌/.test(T)?e.Tooltip:''}}),
    stats:((pr||{}).Stats||[]).filter(x=>/공격력|attack/i.test(x.Type)),cp:(pr||{}).CombatPower,
    en:((en||{}).Effects||[]).map(x=>[String(x.Name||'').replace(/\s*Lv\..*$/,''),x.Level,x.EnhanceLevel]),
-   gem:(sk||[]).flatMap(x=>[lv(x.DamageGem),lv(x.HasteGem)]).filter(n=>n>0&&n<13)}});
+   ...gems(sk)}});
  const d=c.data,h=S.h,prev=store.get('last'),same0=prev===name&&!h.demo;
- try{for(const k of Object.keys(localStorage))if(k.startsWith(P+'char')&&k!==P+'char2:'+name)localStorage.removeItem(k)}catch{}
+ try{for(const k of Object.keys(localStorage))if(k.startsWith(P+'char')&&k!==P+'char3:'+name)localStorage.removeItem(k)}catch{}
  const seen={},miss=[];failed=[];h.bad=[];
  SL.forEach(([label,t],i)=>{const type=label.split(' ')[0],n=seen[type]=(seen[type]||0)+1;
   const e=d.eq.filter(x=>x.Type.includes(type))[n-1],r=e&&infusion(e.Tooltip,t);
@@ -226,7 +240,7 @@ async function loadChar(force){
   if(e&&ok(e.lv,25))h.ref[i]=e.lv;else{miss.push(n+' 재련');if(!same0)h.ref[i]=null}});
  const en=d.en.filter(x=>x[0]&&ok(x[1],4)&&ok(x[2],7)).slice(0,5);
  if(en.length)h.eng=[...en,...Array.from({length:5-en.length},()=>['',0,0])];else{miss.push('각인');if(!same0)h.eng=h.eng.map(()=>['',0,0])}
- if(d.gem.length)h.gem=d.gem;else{miss.push('보석');if(!same0)h.gem=[]}
+ if(d.gem.length)h.gem=d.gem;else{miss.push('보석');failed.push({Type:'보석',sample:d.gemRaw});if(!same0)h.gem=[]}
  const cp=+String(d.cp||'').replace(/,/g,'');if(cp>0)h.cp=cp;else miss.push('전투력');
  h.demo=0;store.set('last',name);
  const a=d.stats.map(x=>[].concat(x.Tooltip||[]).join(' ').replace(/<[^>]*>/g,'')).join(' ').match(/기본 공격력은\s*([\d,]+)/);
