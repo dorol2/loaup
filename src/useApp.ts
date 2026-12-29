@@ -51,7 +51,7 @@ export function useApp() {
           store.prune('char', 'char5:' + name);
           setLoadedName(name);
           setUnread(r.unread);
-          done.push(`캐릭터를 불러왔습니다. (${clock(at)} 기준)`);
+          done.push(`캐릭터 ${clock(at)} 기준.`);
           if (r.missing.length) warning = `못 읽은 항목: ${r.missing.join(', ')}. 직접 고치기로 넣을 수 있습니다.`;
           try {
             setRoster(await fetchRoster(apiKey, name));

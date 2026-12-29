@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useState } from 'react';
+import { ApiKey } from './components/ApiKey';
 import { BudgetPlan } from './components/BudgetPlan';
 import { Calibration } from './components/Calibration';
 import { Candidates } from './components/Candidates';
@@ -7,7 +8,6 @@ import { EffectSummary } from './components/EffectSummary';
 import { GoalTable } from './components/GoalTable';
 import { Header, TABS, type Tab } from './components/Header';
 import { InfusionDetail } from './components/InfusionDetail';
-import { Loader } from './components/Loader';
 import { Notes } from './components/Notes';
 import { OptionTables } from './components/OptionTables';
 import { Plan } from './components/Plan';
@@ -46,10 +46,10 @@ export function App() {
       {/* 고치는 중인 내용이 탭을 옮겨도 남도록 숨기기만 한다 */}
       <main hidden={tab !== 'me'}>
         <CharacterStatus app={app}>
-          <Loader key={app.loadedName} app={app} />
+          {!app.canLoad && <ApiKey app={app} />}
         </CharacterStatus>
         <EffectSummary st={st} />
-        <Settings env={app.state.e} update={update} />
+        <Settings app={app} />
       </main>
       {tab === 'up' && (
         <main>

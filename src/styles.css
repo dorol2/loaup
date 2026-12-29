@@ -50,7 +50,10 @@ th:first-child, td:first-child { text-align: left; }
 
 /* 맨 위: 이름, 전투력, 탭 */
 .top { background: var(--tint); padding-top: clamp(18px, 2.4vw, 28px); }
-.top > .in { padding: 0 max(4vw, 16px); max-width: calc(1180px + 2 * max(4vw, 16px)); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
+.top > .in { padding: 0 max(4vw, 16px); max-width: calc(1180px + 2 * max(4vw, 16px)); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.id { flex: 1 1 340px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
+#charform { flex: 0 1 360px; display: flex; gap: 8px; }
+#charform button { flex: none; }
 h1 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.15; overflow-wrap: anywhere; }
 .power { color: var(--soft); }
 .power b { font-size: 22px; color: var(--ink); }
@@ -67,8 +70,9 @@ h1 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.15; overflow-wrap: anyw
 .cp { max-width: 200px; }
 [hidden] { display: none !important; }
 .sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-#msg p { margin-top: 10px; overflow-wrap: anywhere; }
-#msg .warn { font-size: 14px; color: var(--soft); margin-top: 4px; }
+#msg { flex-basis: 100%; min-height: 22px; font-size: 14px; color: var(--soft); }
+#msg p { overflow-wrap: anywhere; }
+#msg button { margin-top: 8px; }
 #msg .error, .unread { color: var(--warn); }
 summary { cursor: pointer; min-height: 44px; padding-top: 10px; }
 
@@ -153,6 +157,7 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
   .candidates .act { grid-column: 1 / -1; width: auto; }
   .candidates .act:empty { display: none; }
   .candidates .act button { width: 100%; }
+  #charform { flex: 1 1 100%; }
   #gain { display: block; margin-left: 0; }
   .plan li { grid-template-columns: minmax(0, 1fr) 64px 64px; }
 }

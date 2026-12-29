@@ -1,9 +1,11 @@
 import { ENV_FIELDS } from '../lib/data';
 import type { Env } from '../lib/types';
-import type { Update } from '../useApp';
+import type { AppModel } from '../useApp';
+import { ApiKey } from './ApiKey';
 import { NumberField, Section, Select } from './fields';
 
-export function Settings({ env, update }: { env: Env; update: Update }) {
+export function Settings({ app }: { app: AppModel }) {
+  const { update, state: { e: env } } = app;
   const set = (key: keyof Env, v: number) =>
     update((st) => ({ ...st, e: { ...st.e, [key]: key === 'atk' || key === 'stat' ? Math.max(1, v) : v } }));
   return (
@@ -23,6 +25,15 @@ export function Settings({ env, update }: { env: Env; update: Update }) {
           </label>
         ))}
       </div>
+      {app.canLoad && (
+        <>
+          <div className="btns"><button type="button" disabled={app.busy} onClick={() => void app.loadPrices()}>시세만 갱신</button></div>
+          <details>
+            <summary>내 API 키로 조회하기</summary>
+            <ApiKey app={app} />
+          </details>
+        </>
+      )}
     </Section>
   );
 }
