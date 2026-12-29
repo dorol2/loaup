@@ -98,9 +98,9 @@ export const POLISH: Record<PolishKey, [string, number, number[]][]> = {
 
 // ---- 시세와 캐릭터 입력란 ----
 export const ENV_FIELDS: { key: keyof Env; label: string; initial: number; options?: [number, string][] }[] = [
-  { key: 'pa', label: '장신구 마력핵 가격', initial: 255 },
-  { key: 'pb', label: '보구 마력핵 가격', initial: 718 },
-  { key: 'bundle', label: '가격의 묶음 수량', initial: 10, options: [[1, '1'], [10, '10'], [100, '100']] },
+  { key: 'pa', label: '장신구 마력핵 가격', initial: 259 },
+  { key: 'pb', label: '보구 마력핵 가격', initial: 720 },
+  { key: 'bundle', label: '가격의 묶음 수량', initial: 1, options: [[1, '1'], [10, '10'], [100, '100']] },
   { key: 'mod', label: '변성 사용', initial: 0, options: [[0, '안 씀'], [3, '3회까지']] },
   { key: 'pc', label: '마력 제어기 1개 가치', initial: 0 },
   { key: 'atk', label: '내 기본 공격력', initial: 700000 },
