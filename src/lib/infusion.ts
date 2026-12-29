@@ -89,7 +89,7 @@ const payoff = (env: Env, kind: SlotKind, phase: number, f: (total: number) => n
   return Float64Array.from(TRIPLES, ([a, b, c]) => f(v[a] + v[b] + v[c]));
 };
 
-const phaseGain = (env: Env, kind: SlotKind, lines: number[]) => linesValue(env, kind, lines, 1) * 0.15 + PHASE_STEP[kind];
+const phaseGain = (env: Env, kind: SlotKind, lines: number[]) => linesValue(env, kind, lines, 1) * 0.15 + PHASE_STEP[kind] * (env.ps ?? 1);
 
 // 경로 계산에서 같은 슬롯을 여러 번 묻기 때문에 결과를 기억한다
 const memo = new Map<string, number>();
@@ -202,7 +202,7 @@ export function compareScroll(env: Env, slots: InfusionSlot[], c: Scroll) {
   const [name, kind] = SLOTS[c.slot];
   const [phase, xp, ...lines] = slots[c.slot];
   const target = linesValue(env, kind, [c.l0, c.l1, c.l2], c.p);
-  const gain = target - linesValue(env, kind, lines, phase) + PHASE_STEP[kind] * (c.p - phase);
+  const gain = target - linesValue(env, kind, lines, phase) + PHASE_STEP[kind] * (env.ps ?? 1) * (c.p - phase);
   if (gain <= 0) return { name, gain, tries: 0, cost: 0, buy: false };
   const [p, used] = bestWithReforge(payoff(env, kind, c.p, (x) => +(x >= target - 1e-9)), env.mod);
   let up = 0;

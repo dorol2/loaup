@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { marginal } from '../lib/power';
 import { gold, points } from '../lib/format';
 import { planBudget } from '../lib/infusion';
 import type { AppState } from '../lib/types';
@@ -6,7 +7,7 @@ import type { Update } from '../useApp';
 import { NumberField, Section } from './fields';
 
 export function BudgetPlan({ st, input, update }: { st: AppState; input: AppState; update: Update }) {
-  const plan = useMemo(() => planBudget(st.e, st.s, st.h.bad, st.budget), [st.e, st.s, st.h.bad, st.budget]);
+  const plan = useMemo(() => planBudget(marginal(st), st.s, st.h.bad, st.budget), [st]);
   return (
     <Section
       title="예산으로 어디까지 올릴까"

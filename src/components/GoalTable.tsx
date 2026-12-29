@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { marginal } from '../lib/power';
 import { gold, times } from '../lib/format';
 import { goalTable } from '../lib/infusion';
 import type { AppState, SlotKind } from '../lib/types';
@@ -6,7 +7,7 @@ import type { Update } from '../useApp';
 import { Section, Select } from './fields';
 
 export function GoalTable({ st, input, update }: { st: AppState; input: AppState; update: Update }) {
-  const rows = useMemo(() => goalTable(st.e, st.gtype, +st.gmod), [st.e, st.gtype, st.gmod]);
+  const rows = useMemo(() => goalTable(marginal(st), st.gtype, +st.gmod), [st]);
   const used = rows.map((x) => x.used);
   return (
     <Section

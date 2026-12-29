@@ -1,4 +1,5 @@
 import { ENV_FIELDS } from './data';
+import { guessStat, isGuessedStat } from './power';
 import { MATERIAL_PRICE } from './refine';
 import * as store from './store';
 import type { AppState, Character, CharacterMemo, Env } from './types';
@@ -36,7 +37,7 @@ const sample = (): AppState => ({
   c: { slot: 4, p: 8, l0: 8, l1: 7, l2: 20, price: 300000 },
   h: demoCharacter(),
   mat: { price: [...MATERIAL_PRICE], own: MATERIAL_PRICE.map(() => 0) },
-  coef: 2,
+  coef: 3,
 });
 
 export const characterOf = (st: AppState): Character =>
@@ -65,15 +66,16 @@ export function resetCharacter(st: AppState): AppState {
 }
 
 export const memoOf = (st: AppState): CharacterMemo =>
-  clone({ xp: st.s.map((s): [number, number] => [s[0], s[1]]), stat: st.e.stat, ov: st.h.ov, my: st.h.my, art: st.h.art, cal: st.h.cal });
+  clone({ xp: st.s.map((s): [number, number] => [s[0], s[1]]), stat: isGuessedStat(st.e) ? 0 : st.e.stat, ov: st.h.ov, my: st.h.my, art: st.h.art, cal: st.h.cal });
 
 /** 다른 캐릭터로 바꿀 때 그 캐릭터에 직접 넣어 둔 값을 되살린다. 처음 보는 캐릭터면 비운다 */
 export function withMemo(st: AppState, memo: CharacterMemo | null): AppState {
-  const initialStat = ENV_FIELDS.find((f) => f.key === 'stat')!.initial;
+  // 0은 직접 넣지 않았다는 뜻이다. 예전에 저장한 기본값도 같게 본다
+  const stat = memo?.stat && !isGuessedStat({ ...st.e, stat: memo.stat }) ? memo.stat : guessStat(st.e.atk);
   return {
     ...st,
     s: st.s.map((s, i) => (memo && memo.xp[i]?.[0] === s[0] ? [s[0], memo.xp[i][1], ...s.slice(2)] : s)),
-    e: { ...st.e, stat: memo?.stat ?? initialStat },
+    e: { ...st.e, stat },
     h: { ...st.h, ov: memo?.ov ?? {}, my: memo?.my ?? [], art: memo?.art ?? Array(8).fill(0), cal: memo?.cal ?? {}, plan: [] },
   };
 }
@@ -84,10 +86,11 @@ export function loadState(): AppState {
   st.h = { ...demoCharacter(), ...st.h };
   st.mat ??= sample().mat;
   st.base ??= characterOf(st);
-  // 예전 기본값(1)으로 저장된 스킬 위력 가치를 한 번만 2부 분석값으로 올린다
-  if (!st.coef) {
-    if (st.e.w0 === 1) st.e.w0 = 1.21;
-    st.coef = 2;
+  // 예전 기본값으로 저장된 스킬 위력 가치와 힘·민첩·지능을 한 번만 지금 기준으로 바꾼다
+  if (st.coef !== 3) {
+    if (st.e.w0 === 1 || st.e.w0 === 1.21) st.e.w0 = 1.35;
+    if (isGuessedStat(st.e)) st.e.stat = guessStat(st.e.atk);
+    st.coef = 3;
   }
   return st;
 }

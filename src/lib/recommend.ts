@@ -1,6 +1,7 @@
 import { ENGRAVING_GAIN, GEM_GAIN, MAX_PHASE, PHASE_STEP, REFINE_PARTS, SLOTS, refineGain } from './data';
 import { gold, nf } from './format';
 import { averageLines, bestOfN, infuseCost, linesValue, phaseMultiplier, triesToNextPhase } from './infusion';
+import { infusionRatio, marginal } from './power';
 import { boostLabel, refinePlan } from './refine';
 import { characterOf, withCharacter } from './state';
 import type { AppState, Character, GainKind, PlanStep, Tag } from './types';
@@ -44,7 +45,8 @@ const dropOverride = (st: AppState, id: string) => {
 
 /** 할 수 있는 스펙업 전체. 1%당 골드가 싼 순, 값이 빈 항목은 뒤로 */
 export function candidates(st: AppState): Candidate[] {
-  const { h, e } = st;
+  const { h } = st;
+  const e = marginal(st);
   const out: Candidate[] = [];
   const add = (x: Omit<Candidate, 'source'> & { source?: Source }) => {
     const o = h.ov[x.id] ?? {};
@@ -64,7 +66,7 @@ export function candidates(st: AppState): Candidate[] {
     add({
       id: `m${i}-${s.join('.')}`, kind: '마력 주입', gainKind: 'infusion', tag: canRise ? '천장' : '확률', source: '확률 기반',
       name: canRise ? `${name} ${phase}→${phase + 1}위상` : `${name} 옵션 다시 뽑기 50번`,
-      gain: option + (canRise ? PHASE_STEP[kind] + scaled : 0), cost: n * infuseCost(e, kind),
+      gain: option + (canRise ? PHASE_STEP[kind] * e.ps! + scaled : 0), cost: n * infuseCost(e, kind),
       tip: `평균 ${n}번 주입, 더 좋은 옵션만 저장`,
       // 옵션은 이만큼 주입했을 때의 평균 결과로 바꿔 둔다. 그대로 두면 다음 단계에서 같은 개선을 또 세게 된다
       apply: canRise
@@ -204,16 +206,11 @@ export function calibrate(st: AppState, x: Candidate, actualPoints: number): App
 
 /** 환산값이 있는 요소만 곱한 전투력 지수. 원래 못 읽은 칸을 채운 것은 상승으로 치지 않는다 */
 function power(st: AppState, c: Character, base: Character): number {
-  const env = st.e;
   const k = (kind: GainKind) => st.h.cal[kind] || 1;
   let v = 1;
   const up = (x: number) => { v *= 1 + x / 100; };
   c.ref.forEach((lv, i) => { if (base.ref[i] != null) for (let n = 0; n < (lv ?? 0); n++) up(refineGain(i, n) * k(refineKind(i))); });
-  c.s.forEach(([phase, , ...lines], i) => {
-    if (c.bad.includes(i) || base.bad.includes(i)) return;
-    const kind = SLOTS[i][1];
-    up((linesValue(env, kind, lines, phase) + PHASE_STEP[kind] * (phase - 1)) * k('infusion'));
-  });
+  up((infusionRatio(st.e, c, base) - 1) * 100 * k('infusion'));
   c.eng.forEach((x, i) => x[0] && base.eng[i][0] && up((x[1] + x[2]) * ENGRAVING_GAIN * k('engraving')));
   if (base.gem.length) c.gem.forEach((lv) => { for (let n = 6; n < lv; n++) up(GEM_GAIN[n] * k('gem')); });
   return v;

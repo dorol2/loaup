@@ -93,6 +93,8 @@ summary { cursor: pointer; min-height: 44px; padding-top: 10px; }
 .cell b.unread { color: var(--warn); }
 .cell i { display: block; font-style: normal; font-size: 13px; line-height: 1.45; }
 .cell input, .cell select { padding: 4px 6px; margin-top: 4px; font-size: 15px; }
+.cell .line { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 4px; }
+.cell .line > :only-child { grid-column: 1 / -1; }
 .cell label { font-size: 13px; margin-top: 6px; }
 
 /* 원정대 */
@@ -145,6 +147,7 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 
 @media (max-width: 760px) {
   .cells { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cells.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
   .bar.on h2, .bar.on .live + p { display: none; }
@@ -166,7 +169,8 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
   .plan li { grid-template-columns: minmax(0, 1fr) 64px 64px; }
 }
 @media (max-width: 480px) {
-  .cells, .cells.wide, .cells.five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cells, .cells.five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cells.wide { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .narrow { max-width: 240px; }

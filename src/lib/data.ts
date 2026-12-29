@@ -58,11 +58,17 @@ export const OPTION_CHOICES: [number, string][] = [
 
 // ---- 재련 ----
 export const REFINE_PARTS = ['무기', '완갑', '투구', '견갑', '상의', '하의', '장갑', '허리띠'];
-/**
- * 재련 level→level+1의 전투력 %.
- * 방어구: 0→1단계 0.157%(로아업)와 19→25단계 평균 0.22%(로펙) 사이를 직선으로 이었다. 무기·완갑은 0→1단계 0.5%만 확인됐다
- */
-export const refineGain = (part: number, level: number) => (part < 2 ? 0.5 : 0.157 + 0.0029 * level);
+/** 재련 level→level+1의 전투력 %. 로펙 시뮬레이터에서 구간별로 잰 값에 맞춰 [단계, %] 사이를 직선으로 잇는다. 무기와 완갑은 같다 */
+const REFINE_GAIN = {
+  weapon: [[0, 0.35], [10, 0.37], [15, 0.455], [20, 0.7], [24, 0.765]],
+  armor: [[0, 0.102], [6, 0.1085], [11, 0.127], [16, 0.15], [20, 0.214], [21, 0.23], [24, 0.25]],
+};
+export const refineGain = (part: number, level: number) => {
+  const points = part < 2 ? REFINE_GAIN.weapon : REFINE_GAIN.armor;
+  const i = Math.max(1, points.findIndex(([lv]) => lv >= level));
+  const [[x0, y0], [x1, y1]] = [points[i - 1], points[i]];
+  return y0 + ((y1 - y0) * (level - x0)) / (x1 - x0);
+};
 
 // ---- 보석, 각인 ----
 /** 보석 1개를 한 레벨 올릴 때 전투력 %. 10·11은 로펙 2부 값, 그 아래는 피해 +4%p와 기본 공격력으로 계산한 추정 */
@@ -97,7 +103,7 @@ export const POLISH: Record<PolishKey, [string, number, number[]][]> = {
 };
 
 // ---- 시세와 캐릭터 입력란 ----
-export const ENV_FIELDS: { key: keyof Env; label: string; initial: number; options?: [number, string][] }[] = [
+export const ENV_FIELDS: { key: Exclude<keyof Env, 'ps'>; label: string; initial: number; options?: [number, string][] }[] = [
   { key: 'pa', label: '장신구 마력핵 가격', initial: 259 },
   { key: 'pb', label: '보구 마력핵 가격', initial: 720 },
   { key: 'bundle', label: '가격의 묶음 수량', initial: 1, options: [[1, '1'], [10, '10'], [100, '100']] },
@@ -105,7 +111,7 @@ export const ENV_FIELDS: { key: keyof Env; label: string; initial: number; optio
   { key: 'pc', label: '마력 제어기 1개 가치', initial: 0 },
   { key: 'atk', label: '내 기본 공격력', initial: 700000 },
   { key: 'stat', label: '내 힘·민첩·지능', initial: 1800000 },
-  { key: 'w0', label: '스킬 위력 1%의 가치', initial: 1.21 },
+  { key: 'w0', label: '스킬 위력 1%의 가치 (스킬 피해 = 1)', initial: 1.35 },
   { key: 'w1', label: '스킬 피해 1%의 가치', initial: 1 },
 ];
 

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { marginal } from '../lib/power';
 import { OPTION_CHOICES, PHASES, SLOTS } from '../lib/data';
 import { gold, points, times, toPoints } from '../lib/format';
 import { compareScroll } from '../lib/infusion';
@@ -7,7 +8,7 @@ import type { Update } from '../useApp';
 import { NumberField, Section, Select } from './fields';
 
 export function ScrollCompare({ st, input, update }: { st: AppState; input: AppState; update: Update }) {
-  const r = useMemo(() => compareScroll(st.e, st.s, st.c), [st.e, st.s, st.c]);
+  const r = useMemo(() => compareScroll(marginal(st), st.s, st.c), [st]);
   const unread = st.h.bad.includes(st.c.slot);
   const c = input.c;
   const set = (p: Partial<Scroll>) => update((s) => ({ ...s, c: { ...s.c, ...p } }));

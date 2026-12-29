@@ -11,7 +11,7 @@ export function Settings({ app }: { app: AppModel }) {
   return (
     <Section
       tint title="시세와 캐릭터"
-      note="API로 불러오면 마력핵 최저가와 묶음 수량, 기본 공격력이 채워집니다. 불러오기 전 값은 예시입니다. 힘·민첩·지능은 게임에서 보고 직접 넣으세요."
+      note="API로 불러오면 마력핵 최저가와 묶음 수량, 기본 공격력이 채워집니다. 불러오기 전 값은 예시입니다. 힘·민첩·지능은 API에 없어 어림값을 넣어 둡니다. 게임에서 보고 고치면 더 정확합니다."
     >
       <div className="grid" id="env">
         {ENV_FIELDS.map(({ key, label, options }) => (

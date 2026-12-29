@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { marginal } from '../lib/power';
 import { SLOTS } from '../lib/data';
 import { gold, toPoints } from '../lib/format';
 import { rankSlots } from '../lib/infusion';
@@ -7,7 +8,7 @@ import type { Update } from '../useApp';
 import { NumberField, Section } from './fields';
 
 export function InfusionDetail({ st, input, update }: { st: AppState; input: AppState; update: Update }) {
-  const rank = useMemo(() => rankSlots(st.e, st.s, st.h.bad), [st.e, st.s, st.h.bad]);
+  const rank = useMemo(() => rankSlots(marginal(st), st.s, st.h.bad), [st]);
   const top = rank[0];
   const perPoint = (rate: number) => gold(1 / toPoints(st.h.cp, rate));
   return (

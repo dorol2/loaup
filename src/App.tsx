@@ -17,6 +17,7 @@ import { Roster } from './components/Roster';
 import { RoutePlan } from './components/RoutePlan';
 import { ScrollCompare } from './components/ScrollCompare';
 import { Settings } from './components/Settings';
+import { marginal } from './lib/power';
 import { useApp } from './useApp';
 
 const currentTab = (): Tab => TABS.find(([id]) => '#' + id === location.hash)?.[0] ?? 'me';
@@ -76,7 +77,7 @@ export function App() {
       {tab === 'roster' && <main><Roster app={app} /></main>}
       {tab === 'table' && (
         <main>
-          <OptionTables env={st.e} cp={st.h.cp} />
+          <OptionTables env={marginal(st)} cp={st.h.cp} />
           <Notes />
         </main>
       )}

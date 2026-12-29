@@ -17,6 +17,7 @@ export interface Env {
   stat: number;
   w0: number; // 스킬 위력 1%의 가치
   w1: number; // 스킬 피해 1%의 가치
+  ps?: number; // 기본 공격력 1%의 전투력 %. 환산한 값(marginal)에만 있다
 }
 
 /** 직접 고칠 수 있는 캐릭터 상태 */

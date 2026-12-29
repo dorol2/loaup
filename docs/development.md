@@ -21,6 +21,7 @@ npm run build    # 타입 검사 후 dist/ 생성
 |---|---|
 | `src/lib/data.ts` | 확률, 옵션 수치, 비용 등 패치 때 바뀌는 값 |
 | `src/lib/infusion.ts` | 마력 주입 확률 계산 |
+| `src/lib/power.ts` | 마력 주입이 전투력에 들어가는 식(로펙 측정값에 맞춤) |
 | `src/lib/refine.ts` | 재련 재료표, 선택 재료 최적화, 평균 비용 |
 | `src/lib/recommend.ts` | 스펙업 후보와 순위, 적용과 되돌리기, 목표 전투력까지의 순서 |
 | `src/lib/effects.ts` | 장비·보석·아크 그리드 효과 합계 |

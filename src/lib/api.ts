@@ -1,5 +1,6 @@
 import { REFINE_PARTS, SLOTS } from './data';
 import { parseBaseAttack, parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
+import { guessStat, isGuessedStat } from './power';
 import { characterOf } from './state';
 import { MATERIALS } from './refine';
 import * as store from './store';
@@ -182,7 +183,8 @@ export function applyCharacter(st: AppState, d: CharacterData, sameCharacter: bo
   else missing.push('전투력');
   if (!d.baseAttack) missing.push('기본 공격력');
 
-  const state: AppState = { ...st, s, h, e: d.baseAttack ? { ...st.e, atk: d.baseAttack } : st.e };
+  const atk = d.baseAttack || st.e.atk;
+  const state: AppState = { ...st, s, h, e: { ...st.e, atk, stat: isGuessedStat(st.e) ? guessStat(atk) : st.e.stat } };
   state.base = characterOf(state);
   return { state, missing, unread };
 }

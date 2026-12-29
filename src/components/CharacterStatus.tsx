@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { GRADE_NAMES, OPTION_CHOICES, OPTION_NAMES, PHASES, REFINE_PARTS, SLOTS } from '../lib/data';
+import { GRADE_NAMES, OPTION_NAMES, PHASES, REFINE_PARTS, SLOTS } from '../lib/data';
 import { expectedPower } from '../lib/recommend';
 import { characterOf, isEdited, resetCharacter, slotKey, withCharacter } from '../lib/state';
 import type { Character } from '../lib/types';
@@ -14,6 +14,19 @@ const whole = (v: number, max: number) => Math.min(max, Math.round(v));
 
 function Cell({ label, edited, children }: { label: string; edited?: boolean; children: ReactNode }) {
   return <div className={edited ? 'cell edited' : 'cell'}>{label}{children}</div>;
+}
+/** 옵션 종류와 등급을 따로 고르는 한 줄. 종류를 바꿔도 등급은 남는다 */
+function OptionLine({ id, label, value, onPick }: { id: string; label: string; value: number; onPick: (v: number) => void }) {
+  const kind = Math.floor(value / 5);
+  const grade = value % 5;
+  return (
+    <div className="line">
+      <Select id={id} aria-label={`${label} 옵션`} value={kind} options={OPTION_NAMES.map((x, k) => [k, x] as const)} onPick={(k) => onPick(+k * 5 + grade)} />
+      {kind < 4 && (
+        <Select id={`${id}-g`} aria-label={`${label} 등급`} value={grade} options={[4, 3, 2, 1, 0].map((g) => [g, GRADE_NAMES[g]] as const)} onPick={(g) => onPick(kind * 5 + +g)} />
+      )}
+    </div>
+  );
 }
 const Unread = () => <b className="unread">못 읽음</b>;
 
@@ -111,9 +124,9 @@ export function CharacterStatus({ app, children }: { app: AppModel; children: Re
                       }
                     />
                     {[2, 3, 4].map((k) => (
-                      <Select
-                        key={k} id={`d-l-${i}-${k}`} aria-label={`${name} ${k - 1}번째 줄`} options={OPTION_CHOICES}
-                        value={Math.min(20, s[k])} onPick={(v) => patch({ s: replace(c.s, i, replace(s, k, +v)) })}
+                      <OptionLine
+                        key={k} id={`d-l-${i}-${k}`} label={`${name} ${k - 1}번째 줄`} value={s[k]}
+                        onPick={(v) => patch({ s: replace(c.s, i, replace(s, k, v)) })}
                       />
                     ))}
                   </>
