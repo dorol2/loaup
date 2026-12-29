@@ -1,0 +1,221 @@
+import { REFINE_PARTS, SLOTS } from './data';
+import { parseBaseAttack, parseGems, parseInfusion } from './parse';
+import { characterOf } from './state';
+import * as store from './store';
+import type { AppState, Engraving, Market } from './types';
+
+const API = 'https://developer-lostark.game.onstove.com';
+const CHARACTER_TTL = 3 * 60_000;
+const PRICE_TTL = 10 * 60_000;
+
+class HttpError extends Error {}
+
+async function call<T>(key: string, path: string, body?: unknown): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(API + path, {
+      method: body ? 'POST' : 'GET',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+      headers: { accept: 'application/json', authorization: 'bearer ' + key, ...(body ? { 'content-type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error('API에 연결하지 못했습니다. 네트워크나 광고 차단 확장 프로그램을 확인하세요.');
+  }
+  if (r.status === 401 || r.status === 403) throw new Error('API 키가 거부됐습니다. 키를 삭제하고 다시 등록하세요.');
+  if (r.status === 429) throw new Error('분당 호출 한도를 넘었습니다. 1분 뒤 다시 시도하세요.');
+  if (r.status === 503) throw new Error('로스트아크 API가 점검 중입니다.');
+  if (!r.ok) throw new HttpError(`API 오류입니다. (HTTP ${r.status})`);
+  return r.json();
+}
+
+interface Cached<T> { at: number; data: T }
+
+async function cached<T>(name: string, ttl: number, force: boolean, load: () => Promise<T>): Promise<Cached<T>> {
+  const hit = store.get<Cached<T>>(name);
+  if (!force && hit && Date.now() - hit.at < ttl) return hit;
+  const fresh = { at: Date.now(), data: await load() };
+  store.set(name, fresh);
+  return fresh;
+}
+
+// ---- 캐릭터 ----
+interface RawEquipment { Type: string; EnhanceLevel?: number; Tooltip?: string }
+interface RawProfile { CombatPower?: string | number; Stats?: { Type: string; Tooltip?: string | string[] }[] }
+interface RawEngravings { Effects?: { Name?: string; Level?: number; EnhanceLevel?: number }[] }
+
+const KOREAN_TYPE: Record<string, string> = { 'holy relic': '성물', sigil: '인장', belt: '허리띠' };
+
+export interface CharacterData {
+  equipment: { type: string; level?: number; tooltip: string }[];
+  engravings: [string, number | undefined, number | undefined][];
+  gems: ReturnType<typeof parseGems>;
+  combatPower: number;
+  baseAttack: number | null;
+}
+
+export const fetchCharacter = (key: string, name: string, force: boolean) =>
+  cached<CharacterData>('char4:' + name, CHARACTER_TTL, force, async () => {
+    const base = '/armories/characters/' + encodeURIComponent(name);
+    // 각인이나 스킬만 실패하면 나머지는 그대로 보여준다
+    const optional = <T,>(p: string) =>
+      call<T | null>(key, base + p).catch((e: unknown) => {
+        if (e instanceof HttpError) return null;
+        throw e;
+      });
+    const [eq, profile, eng, skills] = await Promise.all([
+      call<RawEquipment[] | null>(key, base + '/equipment'),
+      call<RawProfile | null>(key, base + '/profiles'),
+      optional<RawEngravings>('/engravings'),
+      optional<unknown>('/combat-skills'),
+    ]);
+    if (!eq && !profile) throw new Error('캐릭터를 찾지 못했습니다. 이름을 확인하세요.');
+    return {
+      equipment: (eq ?? []).map((x) => {
+        const type = KOREAN_TYPE[String(x.Type).toLowerCase()] ?? x.Type;
+        return { type, level: x.EnhanceLevel, tooltip: /성물|인장|목걸이|귀걸이|반지|팔찌/.test(type) ? (x.Tooltip ?? '') : '' };
+      }),
+      engravings: (eng?.Effects ?? []).map((x) => [String(x.Name ?? '').replace(/\s*Lv\..*$/, ''), x.Level, x.EnhanceLevel]),
+      gems: parseGems(skills),
+      combatPower: +String(profile?.CombatPower ?? '').replace(/,/g, '') || 0,
+      baseAttack: parseBaseAttack((profile?.Stats ?? []).filter((x) => /공격력|attack/i.test(x.Type))),
+    };
+  });
+
+/** 읽은 값을 상태에 넣는다. 같은 캐릭터면 못 읽은 항목에 예전 값을 남긴다 */
+export function applyCharacter(st: AppState, d: CharacterData, sameCharacter: boolean) {
+  const keep = sameCharacter && !st.h.demo;
+  const missing: string[] = [];
+  const unread: unknown[] = [];
+  const h = { ...st.h, bad: [] as number[], demo: 0 };
+  const valid = (v: number | undefined, max: number): v is number => Number.isInteger(v) && v! >= 0 && v! <= max;
+
+  const seen: Record<string, number> = {};
+  const s = SLOTS.map(([label, kind], i) => {
+    const type = label.split(' ')[0];
+    const nth = (seen[type] = (seen[type] ?? 0) + 1);
+    const item = d.equipment.filter((x) => x.type.includes(type))[nth - 1];
+    const r = item && parseInfusion(item.tooltip, kind);
+    if (!r) {
+      missing.push(label);
+      if (item) unread.push(item);
+      h.bad.push(i);
+      return keep ? st.s[i] : [1, 0, 20, 20, 20];
+    }
+    return [r.phase, keep && st.s[i][0] === r.phase ? st.s[i][1] : 0, ...r.lines];
+  });
+
+  h.ref = REFINE_PARTS.map((name, i) => {
+    const item = d.equipment.find((x) => x.type === name || (name === '견갑' && /어깨/.test(x.type)));
+    if (item && valid(item.level, 25)) return item.level;
+    missing.push(name + ' 재련');
+    return keep ? st.h.ref[i] : null;
+  });
+
+  const blank = (): Engraving => ['', 0, 0];
+  const eng = d.engravings.filter((x): x is Engraving => !!x[0] && valid(x[1], 4) && valid(x[2], 7)).slice(0, 5);
+  if (eng.length) h.eng = [...eng, ...Array.from({ length: 5 - eng.length }, blank)];
+  else {
+    missing.push('각인');
+    if (!keep) h.eng = Array.from({ length: 5 }, blank);
+  }
+
+  if (d.gems.levels.length) h.gem = d.gems.levels;
+  else {
+    missing.push('보석');
+    unread.push({ type: '보석', sample: d.gems.sample });
+    if (!keep) h.gem = [];
+  }
+
+  if (d.combatPower > 0) h.cp = d.combatPower;
+  else missing.push('전투력');
+  if (!d.baseAttack) missing.push('기본 공격력');
+
+  const state: AppState = { ...st, s, h, e: d.baseAttack ? { ...st.e, atk: d.baseAttack } : st.e };
+  state.base = characterOf(state);
+  return { state, missing, unread };
+}
+
+// ---- 시세 ----
+interface MarketItem { Name: string; Grade?: string; BundleCount?: number; CurrentMinPrice?: number; RecentPrice?: number }
+interface Category { Code: number; CodeName?: string; Subs?: Category[] }
+
+const searchMarket = async (key: string, category: number, name: string, page = 1, sort = 'CURRENT_MIN_PRICE', order = 'ASC') =>
+  (
+    await call<{ Items?: MarketItem[] } | null>(key, '/markets/items', {
+      Sort: sort, CategoryCode: category, ItemName: name, PageNo: page, SortCondition: order,
+    })
+  )?.Items ?? [];
+
+const categories = async (key: string) => (await call<{ Categories?: Category[] }>(key, '/markets/options')).Categories ?? [];
+
+interface CorePrice { price: number; bundle: number }
+
+/** 마력핵 [장신구, 보구] 시세 */
+export const fetchCorePrices = (key: string, force: boolean) =>
+  cached<[CorePrice, CorePrice]>('price2', PRICE_TTL, force, async () => {
+    const find = async (code: number): Promise<[CorePrice, CorePrice] | null> => {
+      const items = await searchMarket(key, code, '마력핵');
+      const pick = (n: string): CorePrice | null => {
+        const x = items.find((i) => i.Name === n);
+        return x ? { price: x.CurrentMinPrice || x.RecentPrice || 0, bundle: x.BundleCount || 1 } : null;
+      };
+      const a = pick('장신구 마력핵');
+      const b = pick('보구 마력핵');
+      return a && b ? [a, b] : null;
+    };
+    const known = store.get<number>('cat');
+    if (known) {
+      const r = await find(known);
+      if (r) return r;
+    }
+    const likely = (c: Category) => +/재료|강화|성장/.test(c.CodeName ?? '');
+    for (const c of (await categories(key)).sort((x, y) => likely(y) - likely(x)).slice(0, 15)) {
+      const r = await find(c.Code);
+      if (r) {
+        store.set('cat', c.Code);
+        return r;
+      }
+    }
+    throw new Error('거래소에서 마력핵을 찾지 못했습니다. 가격은 직접 넣어 주세요.');
+  });
+
+export const applyCorePrices = (st: AppState, [a, b]: [CorePrice, CorePrice]): AppState => ({
+  ...st,
+  e:
+    a.bundle === b.bundle && [1, 10, 100].includes(a.bundle)
+      ? { ...st.e, pa: a.price, pb: b.price, bundle: a.bundle }
+      : { ...st.e, pa: a.price / a.bundle, pb: b.price / b.bundle, bundle: 1 },
+});
+
+/** 보석과 유물 각인서 시세 */
+export function fetchMarket(key: string, engravings: Engraving[], force: boolean) {
+  const names = engravings.filter((x) => x[0] && x[1] < 4).map((x) => x[0]).sort();
+  return cached<Market>('extra:' + names.join(), PRICE_TTL, force, async () => {
+    const all = await categories(key);
+    const code = (re: RegExp) => [...all, ...all.flatMap((x) => x.Subs ?? [])].find((x) => re.test(x.CodeName ?? ''))?.Code;
+    const unit = (x: MarketItem) => (x.CurrentMinPrice || x.RecentPrice || 0) / (x.BundleCount || 1);
+    const out: Market = { gem: {}, book: {} };
+    const gemCode = code(/보석/);
+    const bookCode = code(/각인/);
+    if (gemCode)
+      for (const name of ['광휘', '성휘'])
+        for (const page of [1, 2]) {
+          const items = await searchMarket(key, gemCode, name, page, 'GRADE', 'DESC');
+          for (const x of items) {
+            const lv = +(x.Name.match(/(\d+)\s*레벨/)?.[1] ?? 0);
+            const price = unit(x);
+            if (lv && price > 0) out.gem[lv] = Math.min(out.gem[lv] ?? Infinity, price);
+          }
+          if (items.length < 10) break;
+        }
+    if (bookCode)
+      for (const name of names) {
+        const items = (await searchMarket(key, bookCode, name, 1, 'GRADE', 'DESC')).filter((x) => x.Name.includes(name));
+        const x = items.find((i) => /유물/.test((i.Grade ?? '') + i.Name)) ?? items[0];
+        if (x && unit(x) > 0) out.book[name] = unit(x);
+      }
+    return out;
+  });
+}

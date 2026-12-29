@@ -1,0 +1,63 @@
+import { useState, type InputHTMLAttributes, type ReactNode } from 'react';
+
+type NumberProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & {
+  value: number | null;
+  onCommit: (v: number) => void;
+  /** blur: 입력을 마쳤을 때만 반영한다. 순서가 바뀌는 표에서 쓴다 */
+  on?: 'change' | 'blur';
+};
+
+/** 입력 중인 글자(빈 칸, "0." 등)를 그대로 두는 숫자 칸 */
+export function NumberField({ value, onCommit, on = 'change', min = 0, ...rest }: NumberProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = (text: string) => onCommit(Math.max(+min, +text || 0));
+  return (
+    <input
+      type="number"
+      inputMode="decimal"
+      step="any"
+      min={min}
+      {...rest}
+      value={draft ?? value ?? ''}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        if (on === 'change') commit(e.target.value);
+      }}
+      onBlur={() => {
+        if (on === 'blur' && draft !== null) commit(draft);
+        setDraft(null);
+      }}
+      onKeyDown={(e) => {
+        if (on === 'blur' && e.key === 'Enter') e.currentTarget.blur();
+      }}
+    />
+  );
+}
+
+export function Select({ value, options, onPick, ...rest }: {
+  value: number | string;
+  options: readonly (readonly [number | string, string])[];
+  onPick: (v: string) => void;
+  id?: string;
+  'aria-label'?: string;
+}) {
+  return (
+    <select {...rest} value={value} onChange={(e) => onPick(e.target.value)}>
+      {options.map(([v, name]) => (
+        <option key={v} value={v}>{name}</option>
+      ))}
+    </select>
+  );
+}
+
+export function Section({ title, note, tint, children }: { title: string; note?: ReactNode; tint?: boolean; children: ReactNode }) {
+  return (
+    <section className={tint ? 'band tint' : 'band'}>
+      <div className="in">
+        <h2>{title}</h2>
+        {note && <p className="note">{note}</p>}
+        {children}
+      </div>
+    </section>
+  );
+}

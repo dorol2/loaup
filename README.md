@@ -1,42 +1,38 @@
 # 로아 스펙업 추천
 
-로스트아크 2부의 재련, 마력 주입, 각인, 보석, 연마, 젬을 **전투력 1%당 골드**로 비교하는 정적 웹페이지입니다. 서버와 빌드 과정이 없습니다.
+로스트아크 2부의 재련, 마력 주입, 각인, 보석, 연마, 젬을 **전투력 1%당 골드**로 비교하는 웹페이지입니다. React + TypeScript + Vite로 만들었고 서버는 없습니다.
 
-## 배포 (GitHub Pages)
+## 실행
 
-1. 공개 저장소를 만들고 `index.html`, `app.js`, `README.md`를 최상위에 올립니다.
-2. Settings > Pages > Source를 `Deploy from a branch`, 브랜치를 `main`, 폴더를 `/ (root)`로 정합니다.
-3. 잠시 뒤 `https://<아이디>.github.io/<저장소>/`로 접속합니다.
+```bash
+npm install
+npm run dev      # 개발 서버
+npm test         # 계산, 응답 해석 테스트
+npm run build    # 타입 검사 후 dist/ 생성
+```
 
-로컬 실행: `python3 -m http.server 8000` 후 `http://localhost:8000`
+## 배포
+
+`main`에 푸시하면 GitHub Actions가 테스트와 빌드를 거쳐 Pages에 배포합니다. 저장소의 **Settings > Pages > Source**가 **GitHub Actions**로 되어 있어야 합니다.
+
+## 구조
+
+| 위치 | 내용 |
+|---|---|
+| `src/lib/data.ts` | 확률, 옵션 수치, 비용 등 패치 때 바뀌는 값 |
+| `src/lib/infusion.ts` | 마력 주입 확률 계산 |
+| `src/lib/recommend.ts` | 스펙업 후보와 순위 |
+| `src/lib/api.ts` | 로스트아크 오픈 API 호출, 캐시 |
+| `src/lib/parse.ts` | 마력 주입, 보석 응답 해석 |
+| `src/lib/state.ts` | 상태 저장, 직접 고치기, 되돌리기 |
+| `src/components/` | 화면 |
 
 ## 오픈 API 키
 
 - 사용자가 각자 [개발자 포털](https://developer-lostark.game.onstove.com/)에서 발급받은 키를 넣습니다.
-- 키는 사용자 브라우저의 localStorage에만 저장되고 공식 API로만 전송됩니다.
-- **키를 코드에 적거나 커밋하지 마세요.**
+- 키는 사용자 브라우저의 localStorage에만 저장되고 공식 API로만 전송됩니다. **코드에 적거나 커밋하지 마세요.**
 - 같은 `<아이디>.github.io` 아래의 다른 페이지는 localStorage를 공유합니다. 그곳에 신뢰할 수 없는 스크립트를 올리지 마세요.
 
-캐릭터는 3분, 시세는 10분 동안 캐시합니다. 불러오기 버튼을 누르면 바로 새로 받습니다.
-
-## 배포할 때
-
-`app.js`를 고치면 `index.html` 맨 아래 `app.js?v=숫자`의 숫자를 올립니다. 그러지 않으면 브라우저가 예전 파일을 쓸 수 있습니다.
-
-## 수치 고치기
-
-패치로 값이 바뀌면 `app.js` 위쪽의 상수를 고칩니다.
-
-| 상수 | 내용 |
-|---|---|
-| `KP`, `GP` | 옵션 종류·등급 확률 |
-| `BASE` | 1위상 옵션 수치 |
-| `STEP` | 위상당 기본 공격력 증가(%) |
-| `GOLD` | 주입 1회 골드 |
-| `RGAIN`, `RCOST` | 재련 단계당 전투력(추정), 무기 재련 비용 |
-| `GGAIN`, `EGAIN` | 보석·각인 전투력(추정) |
-| `tries()` | 위상 경험치와 즉시 상승 확률 |
-
-마력 주입 툴팁 해석은 `infusion()`에 있습니다.
+캐릭터는 3분, 시세는 10분 동안 캐시합니다.
 
 스마일게이트와 관계없는 팬 제작 도구입니다.

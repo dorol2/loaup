@@ -1,0 +1,67 @@
+import { useState } from 'react';
+import { OPTION_BASE, PHASES, POLISH, type PolishKey } from '../lib/data';
+import { nf } from '../lib/format';
+import { lineValue, phaseMultiplier } from '../lib/infusion';
+import type { Env, SlotKind } from '../lib/types';
+import { Section, Select } from './fields';
+
+const ROWS = ['스킬 위력', '스킬 피해', '기본 공격력', '힘·민첩·지능'];
+const PARTS: [PolishKey, string][] = [
+  ['w12', '무기·완갑·성물·인장 1·2·4번째'], ['w35', '무기·완갑·성물·인장 3·5번째'],
+  ['a12', '방어구·장신구 1·2·4번째'], ['a35', '방어구·장신구 3·5번째'],
+];
+const short = (n: number) => nf.format(+n.toFixed(2));
+
+const Value = ({ power, raw }: { power: number; raw: string }) => (
+  <td><b>+{power.toFixed(power < 0.1 ? 3 : 2)}%</b><br /><span className="note">{raw}</span></td>
+);
+
+export function OptionTables({ env }: { env: Env }) {
+  const [kind, setKind] = useState<SlotKind>('b');
+  const [phase, setPhase] = useState(11);
+  const [part, setPart] = useState<PolishKey>('w12');
+  const polish = (name: string, v: number) => (name.startsWith('무기') ? v / 2 : name.startsWith('기본') ? (v / env.atk) * 100 : (v / env.stat) * 50);
+  return (
+    <Section
+      title="옵션별 전투력 표"
+      note="큰 숫자는 한 줄이 올려 주는 전투력 추정치, 작은 숫자는 게임에 표시되는 옵션 수치입니다. 기본 공격력과 힘·민첩·지능은 아래 시세와 캐릭터에 넣은 내 수치에 따라 달라집니다."
+    >
+      <h3>마력 주입 한 줄</h3>
+      <div className="grid">
+        <label>부위<Select id="ot" value={kind} options={[['b', '성물·인장'], ['a', '장신구']]} onPick={(v) => setKind(v as SlotKind)} /></label>
+        <label>위상<Select id="op" value={phase} options={PHASES.map((p) => [p, `${p}위상`] as const)} onPick={(v) => setPhase(+v)} /></label>
+      </div>
+      <div className="scroll">
+        <table>
+          <thead><tr><th>옵션</th><th>최하급</th><th>하급</th><th>중급</th><th>상급</th><th>최상급</th></tr></thead>
+          <tbody id="ti">
+            {ROWS.map((name, k) => (
+              <tr key={name}>
+                <td className="name">{name}</td>
+                {[0, 1, 2, 3, 4].map((g) => (
+                  <Value key={g} power={lineValue(env, kind, k * 5 + g, phase)} raw={short(OPTION_BASE[kind][k][g] * phaseMultiplier(phase)) + (k < 2 ? '%' : '')} />
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h3>연마 효과 한 줄</h3>
+      <div className="grid"><label>부위와 줄<Select id="pt" value={part} options={PARTS} onPick={(v) => setPart(v as PolishKey)} /></label></div>
+      <div className="scroll">
+        <table>
+          <thead><tr><th>옵션</th><th>최저</th><th>중간</th><th>최고</th><th>번뜩임</th></tr></thead>
+          <tbody id="tp">
+            {POLISH[part].map(([name, prob, v]) => (
+              <tr key={name}>
+                <td className="name">{name}<br /><span className="note">확률 {prob}%</span></td>
+                {[0, 2, 5, 6].map((i) => <Value key={i} power={polish(name, v[i])} raw={short(v[i])} />)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="note">3·5번째 줄의 특수 효과(극대화·숙련도 등)는 환산값이 공개되지 않아 뺐습니다. 생명력, 마나, 무력화는 0으로 봅니다.</p>
+    </Section>
+  );
+}

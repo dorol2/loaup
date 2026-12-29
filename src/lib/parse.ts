@@ -1,0 +1,98 @@
+// 오픈 API 응답 해석. 마력 주입과 보석은 공식 문서에 세부 형식이 없어 여러 모양을 받아들인다
+import { OPTION_BASE } from './data';
+import { phaseMultiplier } from './infusion';
+import type { SlotKind } from './types';
+
+const stripTags = (s: string) => s.replace(/<[^>]*>/g, '');
+
+/** 툴팁 JSON을 요소별 텍스트로 바꾼다 */
+function sections(tooltip: unknown): string[] {
+  let o: unknown = tooltip;
+  try {
+    if (typeof tooltip === 'string') o = JSON.parse(tooltip);
+  } catch {
+    return [];
+  }
+  const walk = (v: unknown): string[] =>
+    typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(walk) : [];
+  return Object.values((o ?? {}) as object).map((e) =>
+    stripTags(walk(e).join('\n').replace(/<br\s*\/?>/gi, '\n')).replace(/&nbsp;/g, ' '),
+  );
+}
+
+/** 등급 글자가 있으면 그대로, 없으면 위상별 수치표에서 가장 가까운 등급. 못 찾으면 -1 */
+function gradeOf(line: string, kind: SlotKind, option: number, value: number, phase: number): number {
+  const m = line.match(/최상|최하|상급|중급|하급|[[(](상|중|하)[\])]/);
+  if (m) {
+    if (m[0] === '최상') return 4;
+    if (m[0] === '최하') return 0;
+    return { 상: 3, 중: 2, 하: 1 }[(m[1] ?? m[0][0]) as '상' | '중' | '하'];
+  }
+  const diff = OPTION_BASE[kind][option].map((b) => Math.abs(b * phaseMultiplier(phase) - value) / (b * phaseMultiplier(phase)));
+  const best = diff.indexOf(Math.min(...diff));
+  return diff[best] < 0.12 ? best : -1;
+}
+
+export function parseInfusion(tooltip: unknown, kind: SlotKind): { phase: number; lines: number[] } | null {
+  const text = sections(tooltip).filter((x) => /마력\s*(주입|효과)|위상/.test(x)).join('\n');
+  const pm = text.match(/(\d+)\s*(?:단계\s*)?위상|위상\s*(?:단계)?\s*[:：]?\s*(?:Lv\.?\s*)?(\d+)/);
+  const phase = pm ? +(pm[1] ?? pm[2]) : 0;
+  if (phase < 1 || phase > 11) return null;
+  const lines: number[] = [];
+  for (const line of text.split('\n')) {
+    const m = line.match(
+      /(스킬\s*위력|스킬\s*피해|기본\s*공격력|힘|민첩|지능|최대\s*마나|물리\s*방어력|마법\s*방어력)[^\d+]*\+?\s*([\d,]+(?:\.\d+)?)\s*(%?)/,
+    );
+    if (!m) continue;
+    const name = m[1].replace(/\s/g, '');
+    if (name === '기본공격력' && m[3]) continue; // 위상 기본 효과
+    const option = name === '스킬위력' ? 0 : name === '스킬피해' ? 1 : name === '기본공격력' ? 2 : /힘|민첩|지능/.test(name) ? 3 : 4;
+    if (option === 4) {
+      lines.push(20);
+      continue;
+    }
+    const grade = gradeOf(line, kind, option, +m[2].replace(/,/g, ''), phase);
+    if (grade < 0) return null;
+    lines.push(option * 5 + grade);
+  }
+  return lines.length === 3 ? { phase, lines } : null;
+}
+
+const asText = (v: unknown) => stripTags(typeof v === 'string' ? v : JSON.stringify(v ?? ''));
+const validLevel = (n: number) => (n > 0 && n < 13 ? n : 0);
+
+/** 보석 레벨을 Level 필드, 이름, 툴팁 순으로 찾는다 */
+function gemLevel(gem: unknown): number {
+  if (!gem || typeof gem !== 'object') return 0;
+  const entries = Object.entries(gem);
+  for (const [k, v] of entries) {
+    const n = /level/i.test(k) ? validLevel(parseInt(asText(v).replace(/^\D+/, ''))) : 0;
+    if (n) return n;
+  }
+  for (const [k, v] of entries) {
+    if (!/name|tooltip/i.test(k)) continue;
+    const m = asText(v).match(/(\d+)\s*레벨[^\d"]{0,12}보석|보석[^\d"]{0,8}(\d+)\s*레벨|보석 레벨\D{0,4}(\d+)/);
+    const n = m ? validLevel(+(m[1] ?? m[2] ?? m[3])) : 0;
+    if (n) return n;
+  }
+  return 0;
+}
+
+/** 스킬 목록에서 보석 레벨을 모은다. 하나도 없으면 확인용 원본(sample)을 남긴다 */
+export function parseGems(skills: unknown): { levels: number[]; sample: unknown } {
+  const list = (Array.isArray(skills) ? skills : (Object.values((skills ?? {}) as object).find(Array.isArray) ?? [])) as unknown[];
+  const raw = list.flatMap((x) =>
+    Object.entries((x ?? {}) as object).flatMap(([k, v]) => (/gem/i.test(k) && v ? (Array.isArray(v) ? v : [v]) : [])),
+  );
+  const levels = raw.map(gemLevel).filter(Boolean);
+  const sample = levels.length
+    ? null
+    : { skills: list.length, keys: Object.keys((list[0] ?? {}) as object), gems: raw.length, first: JSON.stringify(raw[0] ?? null).slice(0, 3000) };
+  return { levels, sample };
+}
+
+/** 프로필 툴팁에서 기본 공격력을 찾는다 */
+export function parseBaseAttack(stats: { Tooltip?: string | string[] }[]): number | null {
+  const m = stats.map((x) => stripTags([x.Tooltip ?? []].flat().join(' '))).join(' ').match(/기본 공격력은\s*([\d,]+)/);
+  return m ? +m[1].replace(/,/g, '') : null;
+}
