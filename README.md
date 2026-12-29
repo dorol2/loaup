@@ -40,7 +40,7 @@ npm run build    # 타입 검사 후 dist/ 생성
 
 ## 오픈 API 키
 
-- 중계 서버를 연결하면(`API_PROXY_URL`) 키 없이 조회할 수 있습니다. 서버의 키는 Secret Manager에만 둡니다.
+- 중계 서버를 연결하면(`deploy.yml`의 `VITE_API_PROXY`) 키 없이 조회할 수 있습니다. 서버의 키는 Secret Manager에만 둡니다.
 - 연결하지 않았거나 한도에 걸리면 사용자가 각자 [개발자 포털](https://developer-lostark.game.onstove.com/)에서 발급받은 키를 넣습니다.
 - 키는 사용자 브라우저의 localStorage에만 저장되고 공식 API로만 전송됩니다. **코드에 적거나 커밋하지 마세요.**
 - 같은 `<아이디>.github.io` 아래의 다른 페이지는 localStorage를 공유합니다. 그곳에 신뢰할 수 없는 스크립트를 올리지 마세요.

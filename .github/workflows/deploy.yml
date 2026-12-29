@@ -31,7 +31,8 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          VITE_API_PROXY: ${{ vars.API_PROXY_URL }}
+          # 공개돼도 되는 주소다. 저장소 변수 API_PROXY_URL을 만들면 그 값이 우선한다
+          VITE_API_PROXY: ${{ vars.API_PROXY_URL || 'https://loaup-api-753284629399.asia-northeast3.run.app' }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

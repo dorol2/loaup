@@ -28,5 +28,5 @@ LOSTARK_API_KEY=... ALLOWED_ORIGINS=http://localhost:5173 go run .
    ```
 
    API 키를 물으면 붙여넣습니다. 키는 Secret Manager에만 저장됩니다.
-4. 마지막에 나오는 서버 주소를 GitHub 저장소의 **Settings > Secrets and variables > Actions > Variables**에 `API_PROXY_URL`로 넣습니다.
-5. **Actions > Deploy to GitHub Pages > Run workflow**를 누르면 사이트가 서버를 쓰기 시작합니다. 변수를 지우고 다시 배포하면 원래대로 각자 키를 씁니다.
+4. 마지막에 나오는 서버 주소가 `.github/workflows/deploy.yml`의 `VITE_API_PROXY`와 다르면 고쳐서 푸시합니다. 저장소 변수 `API_PROXY_URL`로 덮어쓸 수도 있습니다. 값을 비우고 배포하면 각자 키를 쓰는 방식으로 돌아갑니다.
+5. 비용이 걱정되면 **결제 > 예산 및 알림**에서 Cloud Run에 지출 한도(Spend cap)를 겁니다. 한도에 걸려도 사이트는 각자 키로 동작합니다.
