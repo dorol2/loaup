@@ -9,7 +9,7 @@ export function Roster({ app }: { app: AppModel }) {
   useEffect(() => void loadPowers(false), [loadPowers]);
 
   const me = roster.find((x) => x.name === loadedName);
-  if (!app.hasKey || !me)
+  if (!app.canLoad || !me)
     return (
       <Section title="원정대">
         <p>내 캐릭터 탭에서 캐릭터를 불러오면 같은 원정대 캐릭터가 여기에 나옵니다.</p>

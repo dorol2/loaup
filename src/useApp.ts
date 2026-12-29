@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { applyCharacter, applyCorePrices, applyMaterials, fetchCharacter, fetchCorePrices, fetchMarket, fetchMaterials, fetchPowers, fetchRoster } from './lib/api';
+import { PROXY, applyCharacter, applyCorePrices, applyMaterials, fetchCharacter, fetchCorePrices, fetchMarket, fetchMaterials, fetchPowers, fetchRoster } from './lib/api';
 import { clock } from './lib/format';
 import { isEdited, loadState, memoOf, withMemo } from './lib/state';
 import * as store from './lib/store';
@@ -32,7 +32,7 @@ export function useApp() {
   /** name이 있으면 캐릭터와 시세를, 없으면 시세만 불러온다 */
   const load = useCallback(
     async (apiKey: string, name: string | null, force: boolean) => {
-      if (!apiKey) return;
+      if (!apiKey && !PROXY) return;
       setBusy(true);
       setMessage({ text: '불러오는 중…' });
       const done: string[] = [];
@@ -90,7 +90,7 @@ export function useApp() {
 
   const loadPowers = useCallback(
     async (force: boolean) => {
-      if (!key || !roster.length || readingPowers.current) return;
+      if (!(key || PROXY) || !roster.length || readingPowers.current) return;
       readingPowers.current = true;
       setPowerNote('전투력을 불러오는 중…');
       try {
@@ -109,7 +109,7 @@ export function useApp() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    if (key && loadedName) void load(key, isEdited(latest.current) ? null : loadedName, false);
+    if ((key || PROXY) && loadedName) void load(key, isEdited(latest.current) ? null : loadedName, false);
   }, [key, loadedName, load]);
 
   const saveKey = (raw: string): boolean => {
@@ -140,7 +140,7 @@ export function useApp() {
   };
 
   return {
-    state, update, message, setMessage, busy, unread, roster, powers, powerNote, loadPowers, hasKey: !!key, loadedName, saveKey, forgetKey, copyUnread,
+    state, update, message, setMessage, busy, unread, roster, powers, powerNote, loadPowers, hasKey: !!key, canLoad: !!(key || PROXY), loadedName, saveKey, forgetKey, copyUnread,
     loadCharacter: (name: string) => load(key, name, true),
     loadPrices: (force = true) => load(key, null, force),
   };
