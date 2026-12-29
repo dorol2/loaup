@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://developer-lostark.game.onstove.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="로스트아크 스펙업을 전투력 1%당 골드로 비교해 먼저 할 것을 추천하는 계산기">
+<title>로아 스펙업 추천</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#081a1c);--ink:light-dark(#0c2426,#e6f1f0);--soft:light-dark(#4b6365,#9db7b7);--line:light-dark(#cbd8d8,#24474a);--field:light-dark(#fff,#0e2629);--tint:light-dark(#e9f3f2,#0d2629);--hot:#ff6a4d;--hotink:light-dark(#b8341a,#ff8d75)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums;word-break:keep-all}
+.band{padding:clamp(26px,4vw,52px) max(4vw,16px)}.in{max-width:1180px;margin:auto}
+h1,h2,p{margin:0}h2{font-size:26px;line-height:1.2;margin-bottom:6px}.note{color:var(--soft);font-size:14px;max-width:70ch}
+input,select,button{font:inherit;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:6px 10px;width:100%}
+button{width:auto;cursor:pointer;font-weight:600;padding-inline:16px}:focus-visible{outline:3px solid var(--hot);outline-offset:1px}
+label{display:block;font-size:14px;color:var(--soft)}label>input,label>select{color:var(--ink);font-size:16px;margin-top:3px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));margin-top:18px}
+.tint{background:var(--tint)}table{width:100%;border-collapse:collapse;margin-top:16px}th{font-size:14px;color:var(--soft);font-weight:400}th,td{text-align:right;padding:9px 6px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<style>
+.top{background:#06393d;color:#fff}.top .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,4vw,56px);align-items:center}
+.top h1{font-size:18px;font-weight:600;color:#a9d3d1}.hub{grid-template-columns:minmax(0,5fr) minmax(0,5fr) 72px!important}.hub small{display:block;font-weight:400;font-size:13px;color:#a9d3d1}.pick{font-size:clamp(32px,4.6vw,48px);font-weight:700;line-height:1.05;margin:12px 0 10px}.top p{color:#cfe5e4}
+.row{display:grid;grid-template-columns:62px minmax(0,1fr) 92px;gap:10px;align-items:center;padding:5px 0}.row b{font-weight:600}.row span:last-child{text-align:right}
+.track{height:24px;display:flex;background:#0b4b50;border-radius:3px;overflow:hidden}.track i{background:#ff6a4d}.track i+i{background:#ffc2b3}
+.key{font-size:14px;margin-top:10px}.key i{display:inline-block;width:12px;height:12px;background:#ff6a4d;margin-right:5px;border-radius:2px}.key i.o{background:#ffc2b3;margin-left:14px}
+@media(max-width:680px){.top .in{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band top"><div class="in"><div><h1>지금 먼저 할 스펙업 <span id="demo">(예시 캐릭터)</span></h1><div class="pick" id="pick" aria-live="polite"></div><p id="why"></p></div>
+<div><div id="rank"></div><p class="key">오른쪽 숫자는 전투력 1%당 골드입니다. 낮을수록 이득입니다.</p></div></div></section>
+
+<style>.slot{display:grid;grid-template-columns:64px 92px 110px repeat(3,minmax(0,1fr));gap:8px;align-items:end;padding:10px 0;border-bottom:1px solid var(--line)}.slot b{align-self:center}.slot label{font-size:13px}.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+@media(max-width:760px){.slot{grid-template-columns:repeat(6,minmax(0,1fr))}.slot b,.slot label{grid-column:span 2}.slot select{padding-inline:4px;font-size:16px}}
+@media(max-width:480px){.slot label.l{grid-column:1/-1}}</style>
+<style>.api{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));align-items:end;margin-top:16px}#msg{margin-top:12px;font-weight:600;overflow-wrap:anywhere}#msg.bad{color:var(--hotink)}[hidden]{display:none!important}summary{cursor:pointer;min-height:44px;padding-top:10px}</style>
+<section class="band tint"><div class="in"><h2>캐릭터 불러오기</h2>
+<form class="api" id="keyform"><label>내 오픈 API 키<input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="발급받은 JWT 붙여넣기"></label><div class="btns"><button>이 브라우저에 저장</button></div></form>
+<form class="api" id="charform" hidden><label>캐릭터 이름<input id="char" autocomplete="off" maxlength="20"></label><div class="btns"><button id="load">불러오기</button><button type="button" id="price">시세만 갱신</button><button type="button" id="forget">키 삭제</button></div></form>
+<p id="msg" role="status"></p>
+<details class="note"><summary>키는 어디에 저장되나요?</summary><p>이 브라우저의 localStorage에만 저장되고, 로스트아크 공식 API로만 전송됩니다. 다른 기기나 브라우저에서는 다시 등록해야 합니다. 공용 PC에서는 쓴 뒤 키를 삭제하세요. 키는 <a href="https://developer-lostark.game.onstove.com/" target="_blank" rel="noopener noreferrer" style="color:var(--hotink)">로스트아크 개발자 포털</a>에서 발급받습니다.</p></details>
+<div class="btns"><button type="button" id="raw" hidden>못 읽은 응답 복사</button></div></div></section>
+
+<style>#all input{max-width:130px;text-align:right;margin-left:auto;display:block}#all td:first-child{width:46%}.chk{display:flex;gap:10px;align-items:center;min-height:44px;color:var(--ink);font-size:16px}.chk input{width:22px;min-height:22px;margin:0}h3{font-size:18px;margin:22px 0 0}
+@media(max-width:600px){#all tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;padding:10px 0;border-bottom:1px solid var(--line)}#all td{border:0;padding:2px 0;width:auto}#all td:first-child{grid-column:1/-1;width:auto}#all td[data-l]::before{content:attr(data-l);display:block;font-size:13px;color:var(--soft)}#all input{max-width:none}.ah{display:none}}</style>
+<section class="band"><div class="in"><h2>전체 후보</h2><p class="note">전투력 증가와 비용은 고칠 수 있고, 고친 값이 우선합니다. 게임의 아이템 비교 툴팁에 나오는 전투력 변화를 넣으면 가장 정확합니다. 값이 빈 항목은 순위에 들어가지 않습니다.</p>
+<label class="chk"><input type="checkbox" id="est">추정치도 순위에 넣기</label>
+<table><thead class="ah"><tr><th>할 일</th><th>전투력 증가 %</th><th>비용 (골드)</th><th>1%당 골드</th></tr></thead><tbody id="all"></tbody></table>
+<h3>후보 직접 추가</h3><p class="note">살지 고민하는 젬, 연마할 장비, 보석을 넣어 비교하세요.</p>
+<form id="myform" class="grid"><label>종류<select id="my-k"><option>아크 그리드</option><option>연마</option><option>보석</option><option>각인</option><option>재련</option></select></label><label>이름<input id="my-n" maxlength="30" required></label><label>전투력 증가 (점수)<input id="my-p" type="number" min="0" step="any" inputmode="decimal" required></label><label>비용 (골드)<input id="my-c" type="number" min="1" inputmode="numeric" required></label><div class="btns" style="align-items:end"><button>추가</button></div></form>
+<h3>골드 없이 할 일</h3><p id="free"></p></div></section>
+
+<section class="band tint"><div class="in"><h2>현재 상태</h2><p class="note">캐릭터를 불러오면 채워집니다. 틀린 값은 여기서 고치세요.</p>
+<div class="grid"><label>전투력<input id="cp" type="number" min="1" step="any" inputmode="decimal"></label><label>보석 레벨 (쉼표로 구분)<input id="gems" inputmode="text"></label></div>
+<div class="grid" id="st-ref"></div><div class="grid" id="st-eng" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div></div></section>
+
+<style>.tb{overflow-x:auto}.tb td{white-space:nowrap}.tb .note{font-size:13px}@media(max-width:600px){.tb table{font-size:14px}.tb .name{white-space:normal;position:sticky;left:0;background:var(--bg);min-width:88px}}</style>
+<section class="band"><div class="in"><h2>옵션별 전투력 표</h2><p class="note">큰 숫자는 한 줄이 올려 주는 전투력 추정치, 작은 숫자는 게임에 표시되는 옵션 수치입니다. 기본 공격력과 힘·민첩·지능은 아래 시세와 캐릭터에 넣은 내 수치에 따라 달라집니다.</p>
+<h3>마력 주입 한 줄</h3><div class="grid"><label>부위<select id="ot"><option value="b">성물·인장</option><option value="a">장신구</option></select></label><label>위상<select id="op"></select></label></div>
+<div class="tb"><table><thead><tr><th>옵션</th><th>최하급</th><th>하급</th><th>중급</th><th>상급</th><th>최상급</th></tr></thead><tbody id="ti"></tbody></table></div>
+<h3>연마 효과 한 줄</h3><div class="grid"><label>부위와 줄<select id="pt"><option value="w12">무기·완갑·성물·인장 1·2·4번째</option><option value="w35">무기·완갑·성물·인장 3·5번째</option><option value="a12">방어구·장신구 1·2·4번째</option><option value="a35">방어구·장신구 3·5번째</option></select></label></div>
+<div class="tb"><table><thead><tr><th>옵션</th><th>최저</th><th>중간</th><th>최고</th><th>번뜩임</th></tr></thead><tbody id="tp"></tbody></table></div>
+<p class="note" style="margin-top:10px">3·5번째 줄의 특수 효과(극대화·숙련도 등)는 환산값이 공개되지 않아 뺐습니다. 생명력, 마나, 무력화는 0으로 봅니다.</p></div></section>
+
+<section class="band"><div class="in"><h2>마력 주입 자세히</h2><p id="mwhy"></p><style>#mrank .track{background:var(--line)}</style><div id="mrank" style="margin-top:14px"></div><p class="key note"><i></i>위상 상승분<i class="o"></i>옵션 개선분 · 다음 주입 1회 기준, 1%당 골드</p></div></section>
+
+<section class="band"><div class="in"><h2>마력 주입 슬롯</h2><p class="note">처음 보이는 값은 예시입니다. 게임의 통합 성장 창(=)에서 돋보기를 눌러 나온 위상과 옵션으로 바꾸거나 위에서 캐릭터를 불러오세요. 위상 경험치는 직접 넣어야 합니다. 서포터는 스킬 위력·피해를 지원 옵션으로 읽으면 됩니다.</p>
+<div id="slots"></div><div class="btns"><button id="clear">빈 슬롯으로 시작</button><button id="sample">예시로 되돌리기</button></div></div></section>
+
+<section class="band tint"><div class="in"><h2>시세와 캐릭터</h2><p class="note">API로 불러오면 마력핵 최저가와 묶음 수량, 기본 공격력이 채워집니다. 불러오기 전 값은 예시입니다. 힘·민첩·지능은 게임에서 보고 직접 넣으세요.</p>
+<div class="grid" id="env"></div></div></section>
+
+<section class="band"><div class="in"><h2>예산으로 어디까지 올릴까</h2><p class="note">1%당 골드가 가장 싼 위상부터 차례로 올린 결과입니다. 평균 비용 기준이고, 올리는 도중 더 좋은 옵션이 나올 가능성은 넣지 않았습니다.</p>
+<div class="grid"><label>예산 (골드)<input id="budget" type="number" min="0" step="100000" inputmode="numeric"></label></div>
+<table><thead><tr><th>슬롯</th><th>위상</th><th>평균 비용</th><th>피해 증가</th></tr></thead><tbody id="road"></tbody></table></div></section>
+
+<section class="band tint"><div class="in"><h2>목표 옵션까지 몇 번</h2><p class="note">스킬 위력·스킬 피해만 유효 옵션으로 셉니다. 변성은 매번 남은 3회를 가장 유리하게 쓰는 경우입니다.</p>
+<div class="grid"><label>슬롯 종류<select id="gtype"><option value="a">장신구</option><option value="b">보구</option></select></label><label>변성<select id="gmod"><option value="0">안 씀</option><option value="3">3회까지 사용</option></select></label></div>
+<div style="overflow-x:auto"><table><thead><tr><th>목표</th><th>평균</th><th>운 나쁜 10%</th><th>평균 비용</th></tr></thead><tbody id="goal"></tbody></table></div><p class="note" id="gnote" style="margin-top:10px"></p></div></section>
+
+<style>#verdict{font-size:22px;font-weight:700;margin-top:20px;color:var(--hotink)}</style>
+<section class="band"><div class="in"><h2>주문서 살까, 직접 돌릴까</h2><p class="note">주문서를 쓰면 그 슬롯의 저장된 옵션과 위상이 주문서 값으로 바뀌고 되돌릴 수 없습니다.</p>
+<div class="grid" id="scroll"></div><p id="verdict" aria-live="polite"></p><p id="vwhy"></p></div></section>
+
+<section class="band tint"><div class="in"><h2>계산 기준</h2><div class="note" style="max-width:80ch"><p><b>종합 추천에서 확실한 정도가 다릅니다.</b> 마력 주입은 공개 확률로 계산합니다. 재련은 <a href="https://loaup.com/refine-efficiency" target="_blank" rel="noopener noreferrer" style="color:var(--hotink)">로아업</a>에 공개된 0→1단계 전투력 증가(무기·완갑 0.5%, 투구 0.157%)를 모든 단계에 적용한 추정이고, 비용은 무기 17단계 이상만 12월 29일 시세로 들어 있습니다. 보석은 1부 전투력 분석값, 각인은 원한의 단계당 +0.75%p를 기준으로 한 추정입니다. 연마와 젬은 공개된 환산값이 없어 직접 넣어야 합니다.</p><p style="margin:10px 0"></p>
+<p>확률과 위상 경험치는 <a href="https://m-lostark.game.onstove.com/Probability/%EB%A7%88%EB%A0%A5%20%EC%A3%BC%EC%9E%85" style="color:var(--hotink)">공식 확률 공개</a>를 따릅니다. 옵션 수치, 위상 배율(단계당 +15%), 1회 비용은 <a href="https://arca.live/b/lostark/193242351" style="color:var(--hotink)">유저 가이드</a> 값이라 장신구 일부는 게임 표시와 다를 수 있습니다.</p>
+<p style="margin-top:10px">피해 증가는 근사치이며 게임의 전투력 숫자와 다릅니다. 스킬 위력·피해 1%는 위 환산값을 곱하고, 기본 공격력은 내 수치 대비 비율, 힘·민첩·지능은 주스탯 대비 비율의 절반으로 봅니다. 최대 마나와 방어력은 0으로 칩니다.</p>
+<p style="margin-top:10px">슬롯 순위는 주입 한 번에 기대되는 옵션 개선과 위상 상승을 더해 비용으로 나눈 값입니다. 더 좋은 결과가 나올 때만 저장한다고 가정합니다.</p><p style="margin-top:10px">스마일게이트와 관계없는 팬 제작 도구입니다.</p></div></div></section>
+<script src="app.js"></script></body></html>
