@@ -26,7 +26,7 @@ export function EffectSummary({ st }: { st: AppState }) {
               const diff = x.total - (before.get(x.name + x.pct) ?? 0);
               return (
                 <tr key={x.name + x.pct}>
-                  <td className="name">{x.name}</td>
+                  <td className="name">{x.name}{x.pct && rows.some((y) => y.name === x.name && !y.pct) && ' (%)'}</td>
                   <td><b>+{show(x.total, x.pct)}</b>{Math.abs(diff) > 0.004 && <><br /><span className="note">{diff > 0 ? '+' : '-'}{show(Math.abs(diff), x.pct)} 변화</span></>}</td>
                   {SOURCES.map((s) => <td key={s}>{x.by[s] ? show(x.by[s], x.pct) : '–'}</td>)}
                 </tr>
