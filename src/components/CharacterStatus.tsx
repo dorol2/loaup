@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { GRADE_NAMES, OPTION_CHOICES, OPTION_NAMES, PHASES, REFINE_PARTS, SLOTS } from '../lib/data';
+import { expectedPower } from '../lib/recommend';
 import { characterOf, isEdited, resetCharacter, slotKey, withCharacter } from '../lib/state';
 import type { Character } from '../lib/types';
 import type { AppModel } from '../useApp';
-import { NumberField, Select } from './fields';
+import { NumberField, PowerGain, Select } from './fields';
 
 const GEM_LEVELS = [12, 11, 10, 9, 8, 7, 6, 5];
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
@@ -35,7 +36,7 @@ export function CharacterStatus({ app, children }: { app: AppModel; children: Re
   const patch = (p: Partial<Character>) => setDraft((d) => d && { ...d, ...p });
 
   const toggle = () => {
-    if (!draft) return setDraft(now);
+    if (!draft) return setDraft({ ...now, cp: expectedPower(state).from }); // 전투력 칸에는 추천으로 오를 점수를 넣지 않는다
     const clean = { ...draft, cp: Math.max(1, draft.cp), eng: draft.eng.map(([n, b, s]): [string, number, number] => [n.trim(), b, s]) };
     const names = (x: Character) => x.eng.map((e) => e[0]).join();
     // 적용 목록의 되돌리기 값이 어긋나지 않도록 목록을 비운다
@@ -63,7 +64,10 @@ export function CharacterStatus({ app, children }: { app: AppModel; children: Re
             {editing ? '적용하고 계산하기' : '직접 고치기'}
           </button>
           {editing ? (
-            <p>칸을 고친 뒤 적용하고 계산하기를 누르세요. 누르기 전에는 계산에 반영되지 않습니다.{state.h.plan.length > 0 && ' 추천에서 적용한 목록은 비워집니다.'}</p>
+            <>
+              <p className="live" id="livegain" role="status"><PowerGain label="예상 전투력" {...expectedPower(state, draft)} /></p>
+              <p>칸을 고치면 예상 전투력이 바로 바뀝니다. 추천과 비용에도 쓰려면 적용하고 계산하기를 누르세요.{state.h.plan.length > 0 && ' 추천에서 적용한 목록은 비워집니다.'}</p>
+            </>
           ) : (
             edited && <p>테두리가 있는 칸이 고친 값입니다. 원래대로를 누르면 처음 불러온 상태로 돌아갑니다.</p>
           )}
@@ -71,7 +75,7 @@ export function CharacterStatus({ app, children }: { app: AppModel; children: Re
 
         {editing && (
           <label className="cp">
-            전투력
+            지금 전투력
             <NumberField id="d-cp" min={0} value={+c.cp.toFixed(2)} onCommit={(cp) => patch({ cp })} />
           </label>
         )}

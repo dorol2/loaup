@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { goalTable, triesToNextPhase } from './infusion';
 import { effects } from './effects';
 import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
-import { applyCandidate, calibrate, candidates, routeTo, undoLast } from './recommend';
+import { applyCandidate, calibrate, candidates, expectedPower, keepPlan, routeTo, undoLast } from './recommend';
 import { refinePlan, refineRange } from './refine';
 import { characterOf, isEdited, loadState, memoOf, resetCharacter, withCharacter, withMemo } from './state';
 
@@ -135,6 +135,27 @@ describe('적용, 순서, 맞추기', () => {
     expect((first(next, 'r2').gain / 100) * 3000).toBeCloseTo(9, 6);
     expect(first(next, 'r3').source).toBe('실측 반영');
     expect(first(next, 'r0').gain).toBe(0.5);
+  });
+});
+
+describe('예상 전투력', () => {
+  const now = characterOf(st);
+  const up = { ...now, ref: now.ref.map((x, i) => (i === 0 ? x! + 1 : x)) };
+  it('고치는 중에도 단계 하나만큼 오르고, 안 고치면 그대로다', () => {
+    expect(expectedPower(st, now)).toEqual({ from: 3000, to: 3000 });
+    expect(expectedPower(st, up).to).toBeCloseTo(3000 * 1.005, 5);
+    expect(expectedPower(st, { ...up, cp: 4000 }).to).toBeCloseTo(4000 * 1.005, 5);
+  });
+  it('고친 뒤 추천을 적용하면 둘 다 더하고, 기준으로 삼으면 그 값이 남는다', () => {
+    const edited = withCharacter(st, up);
+    const x = candidates(edited).find((c) => c.id.startsWith('r2') && c.cost > 0)!;
+    const both = applyCandidate(edited, x);
+    const total = 3000 * 1.005 * (1 + x.gain / 100);
+    expect(expectedPower(both).from).toBe(3000);
+    expect(expectedPower(both).to).toBeCloseTo(total, 5);
+    const kept = keepPlan(both);
+    expect(kept.h.cp).toBeCloseTo(total, 5);
+    expect(isEdited(kept)).toBe(false);
   });
 });
 

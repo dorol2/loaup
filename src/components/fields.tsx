@@ -1,4 +1,5 @@
 import { JOB_EMBLEM } from '../lib/data';
+import { nf } from '../lib/format';
 import { useState, type InputHTMLAttributes, type ReactNode } from 'react';
 
 type NumberProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & {
@@ -78,4 +79,12 @@ export function Section({ title, note, tint, children }: { title: string; note?:
       </div>
     </section>
   );
+}
+
+export const round = (n: number) => nf.format(+n.toFixed(2));
+
+/** 예상 전투력과 지금보다 오르내린 점수 */
+export function PowerGain({ label, from, to }: { label: string; from: number; to: number }) {
+  const diff = +(to - from).toFixed(2);
+  return <>{label} <b>{round(to)}</b>{diff !== 0 && ` (${diff > 0 ? '+' : ''}${round(diff)})`}</>;
 }

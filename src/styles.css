@@ -57,6 +57,8 @@ th:first-child, td:first-child { text-align: left; }
 h1 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.15; overflow-wrap: anywhere; }
 .power { color: var(--soft); }
 .power b { font-size: 22px; color: var(--ink); }
+#gain b, .bar .live b { font-size: 22px; color: var(--accent); }
+.bar .live { font-size: 16px; color: var(--accent); font-weight: 600; }
 #gain { color: var(--accent); font-weight: 600; margin-left: 12px; }
 .tabs { padding: 0 max(4vw, 16px); margin-top: 12px; border-bottom: 1px solid var(--line); }
 .tabs .in { display: flex; gap: clamp(14px, 3vw, 32px); overflow-x: auto; }
@@ -145,6 +147,8 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
   .cells { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
+  .bar.on h2, .bar.on .live + p { display: none; }
+  .bar.on button { flex: 1 1 auto; }
   .scroll table { font-size: 14px; }
   .scroll .name { white-space: normal; position: sticky; left: 0; background: var(--bg); min-width: 88px; }
   .members .job { display: flex; margin: 0 0 2px; }

@@ -154,7 +154,11 @@ export function undoLast(st: AppState): AppState {
 }
 
 /** 적용한 상태를 새 출발점으로 삼는다 */
-export const keepPlan = (st: AppState): AppState => ({ ...st, base: characterOf(st), h: { ...st.h, plan: [] } });
+export const keepPlan = (st: AppState): AppState => {
+  const c = { ...characterOf(st), cp: expectedPower(st).to };
+  const next = withCharacter(st, c);
+  return { ...next, base: c, h: { ...next.h, plan: [] } };
+};
 
 // ---- 목표 전투력까지의 순서 ----
 
@@ -216,7 +220,15 @@ function power(st: AppState, c: Character, base: Character): number {
 }
 
 /** 원래 상태와 비교한 예상 전투력 변화율 */
-export const powerChange = (st: AppState, now: Character, base: Character) => power(st, now, base) / power(st, base, base) - 1;
+const powerChange = (st: AppState, now: Character, base: Character) => power(st, now, base) / power(st, base, base) - 1;
+
+/** 직접 고치기 전의 전투력(from)과 고치거나 적용한 뒤의 예상 전투력(to). draft는 아직 적용하지 않은 수정 */
+export function expectedPower(st: AppState, draft?: Character): { from: number; to: number } {
+  const first = draft ? undefined : st.h.plan[0]?.before.c; // 추천을 적용하기 직전, 직접 고친 것만 있는 상태
+  const c = draft ?? first ?? characterOf(st);
+  const change = powerChange(st, c, st.base ?? c);
+  return { from: c.cp, to: (first ? st.h.cp : c.cp) * (1 + change) };
+}
 
 /** 화면에서 누른 후보를 지금 상태 기준으로 다시 찾아 적용한다. 빠르게 두 번 눌러도 같은 단계가 두 번 들어가지 않는다 */
 export function applyById(st: AppState, id: string): AppState {
