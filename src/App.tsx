@@ -3,6 +3,7 @@ import { BudgetPlan } from './components/BudgetPlan';
 import { Calibration } from './components/Calibration';
 import { Candidates } from './components/Candidates';
 import { CharacterStatus } from './components/CharacterStatus';
+import { EffectSummary } from './components/EffectSummary';
 import { GoalTable } from './components/GoalTable';
 import { Header, TABS, type Tab } from './components/Header';
 import { InfusionDetail } from './components/InfusionDetail';
@@ -46,6 +47,7 @@ export function App() {
         <CharacterStatus app={app} roster={<Roster app={app} />}>
           <Loader key={app.loadedName} app={app} />
         </CharacterStatus>
+        <EffectSummary st={st} />
         <RefineSettings state={app.state} update={update} />
         <Settings env={app.state.e} update={update} />
       </main>

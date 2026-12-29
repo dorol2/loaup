@@ -45,7 +45,7 @@ export function useApp() {
           const r = applyCharacter(before, data, previous === name);
           update(() => (switched ? withMemo(r.state, store.get<CharacterMemo>('memo:' + name)) : r.state));
           store.set('last', name);
-          store.prune('char', 'char4:' + name);
+          store.prune('char', 'char5:' + name);
           setLoadedName(name);
           setUnread(r.unread);
           done.push(`캐릭터를 불러왔습니다. (${clock(at)} 기준)`);

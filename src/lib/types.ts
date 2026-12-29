@@ -67,6 +67,14 @@ export interface PlanStep {
   before: { c: Character; art: number[]; own: number[]; ov: AppState['h']['ov']; my: CustomCandidate[] };
 }
 
+/** 장비 연마와 아크 그리드에서 읽은 효과 한 줄 */
+export interface EffectLine {
+  src: '연마' | '아크 그리드';
+  name: string;
+  value: number;
+  pct: boolean;
+}
+
 export interface Market {
   gem: Record<number, number>;
   book: Record<string, number>;
@@ -107,6 +115,7 @@ export interface AppState {
     art: number[]; // 부위별 장인의 기운(%)
     cal: Partial<Record<GainKind, number>>;
     plan: PlanStep[];
+    fx: EffectLine[]; // API에서 읽은 연마, 아크 그리드 효과
     hide: Tag[]; // 후보에서 숨긴 방식
   };
   mat: Materials;

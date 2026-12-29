@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { goalTable, triesToNextPhase } from './infusion';
-import { parseGems, parseInfusion, parseRoster } from './parse';
+import { effects } from './effects';
+import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
 import { applyCandidate, calibrate, candidates, routeTo, undoLast } from './recommend';
 import { refineCost, refineTries } from './refine';
 import { characterOf, isEdited, loadState, memoOf, resetCharacter, withCharacter, withMemo } from './state';
@@ -109,5 +110,23 @@ describe('적용, 순서, 맞추기', () => {
     expect((first(next, 'r2').gain / 100) * 3000).toBeCloseTo(9, 6);
     expect(first(next, 'r3').source).toBe('실측 반영');
     expect(first(next, 'r0').gain).toBe(0.5);
+  });
+});
+
+describe('효과 합계', () => {
+  it('로아와에 표시된 2부 캐릭터의 합계와 같다', () => {
+    const acc = [5, 0, 4, 1, 5];
+    const c = {
+      ...characterOf(st), bad: [], gem: [...Array(9).fill(10), 9, 9],
+      s: [[5, 0, 20, 20, 9], [8, 0, 4, 8, 6], acc, acc, acc, acc, acc, [5, 0, 20, 4, 2]],
+    };
+    const sum = Object.fromEntries(effects(c, []).rows.map((x) => [x.name + (x.pct ? '%' : ''), +x.total.toFixed(2)]));
+    expect(sum).toEqual({ '기본 공격력%': 17.22, '스킬 위력%': 9.35, '스킬 피해%': 5.92 });
+  });
+  it('연마와 아크 그리드 효과를 읽는다', () => {
+    const t = JSON.stringify({ a: { value: '장비 연마 5단계' }, b: { value: { x: '<FONT>연마 효과</FONT>', y: '[1] 무기 공격력 +0.30%<BR>기본 공격력 +1,200<BR>민첩 +3,900<BR>극대화 +15' } }, c: { value: { x: '마력 주입', y: '5위상<BR>스킬 위력 +0.80%' } } });
+    expect(parsePolish(t).map((x) => [x.name, x.value, x.pct])).toEqual([['무기 공격력', 0.3, true], ['기본 공격력', 1200, false], ['힘·민첩·지능', 3900, false], ['극대화', 15, false]]);
+    expect(parseGrid({ Effects: [{ Name: '보스 피해', Tooltip: '보스에게 주는 피해 <FONT>+4.87%</FONT>' }] })[0]).toMatchObject({ name: '보스 피해', value: 4.87 });
+    expect([parsePolish('{}'), parseGrid(null)]).toEqual([[], []]);
   });
 });

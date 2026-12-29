@@ -1,9 +1,9 @@
 import { REFINE_PARTS, SLOTS } from './data';
-import { parseBaseAttack, parseGems, parseInfusion, parseRoster } from './parse';
+import { parseBaseAttack, parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
 import { characterOf } from './state';
 import { MATERIALS } from './refine';
 import * as store from './store';
-import type { AppState, Engraving, Market, RosterMember } from './types';
+import type { AppState, EffectLine, Engraving, Market, RosterMember } from './types';
 
 const API = 'https://developer-lostark.game.onstove.com';
 const CHARACTER_TTL = 3 * 60_000;
@@ -55,10 +55,11 @@ export interface CharacterData {
   gems: ReturnType<typeof parseGems>;
   combatPower: number;
   baseAttack: number | null;
+  effects: EffectLine[];
 }
 
 export const fetchCharacter = (key: string, name: string, force: boolean) =>
-  cached<CharacterData>('char4:' + name, CHARACTER_TTL, force, async () => {
+  cached<CharacterData>('char5:' + name, CHARACTER_TTL, force, async () => {
     const base = '/armories/characters/' + encodeURIComponent(name);
     // 각인이나 스킬만 실패하면 나머지는 그대로 보여준다
     const optional = <T,>(p: string) =>
@@ -66,11 +67,12 @@ export const fetchCharacter = (key: string, name: string, force: boolean) =>
         if (e instanceof HttpError) return null;
         throw e;
       });
-    const [eq, profile, eng, skills] = await Promise.all([
+    const [eq, profile, eng, skills, grid] = await Promise.all([
       call<RawEquipment[] | null>(key, base + '/equipment'),
       call<RawProfile | null>(key, base + '/profiles'),
       optional<RawEngravings>('/engravings'),
       optional<unknown>('/combat-skills'),
+      optional<Parameters<typeof parseGrid>[0]>('/arkgrid'),
     ]);
     if (!eq && !profile) throw new Error('캐릭터를 찾지 못했습니다. 이름을 확인하세요.');
     return {
@@ -80,6 +82,7 @@ export const fetchCharacter = (key: string, name: string, force: boolean) =>
       }),
       engravings: (eng?.Effects ?? []).map((x) => [String(x.Name ?? '').replace(/\s*Lv\..*$/, ''), x.Level, x.EnhanceLevel]),
       gems: parseGems(skills),
+      effects: [...(eq ?? []).flatMap((x) => parsePolish(x.Tooltip)), ...parseGrid(grid)],
       combatPower: +String(profile?.CombatPower ?? '').replace(/,/g, '') || 0,
       baseAttack: parseBaseAttack((profile?.Stats ?? []).filter((x) => /공격력|attack/i.test(x.Type))),
     };
@@ -99,7 +102,7 @@ export function applyCharacter(st: AppState, d: CharacterData, sameCharacter: bo
   const keep = sameCharacter && !st.h.demo;
   const missing: string[] = [];
   const unread: unknown[] = [];
-  const h = { ...st.h, bad: [] as number[], demo: 0, plan: [] };
+  const h = { ...st.h, bad: [] as number[], demo: 0, plan: [], fx: d.effects };
   const valid = (v: number | undefined, max: number): v is number => Number.isInteger(v) && v! >= 0 && v! <= max;
 
   const seen: Record<string, number> = {};

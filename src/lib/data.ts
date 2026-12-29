@@ -70,6 +70,9 @@ export const GEM_GAIN: Record<number, number> = { 6: 0.53, 7: 0.53, 8: 0.53, 9: 
 /** 각인 1단계당 전투력 %. 2부 표본 분석값(로아 저울) */
 export const ENGRAVING_GAIN = 0.64;
 
+/** 보석 1개의 기본 공격력 %. 9·10레벨은 2부 캐릭터로 확인했고 6~8레벨은 1부 값, 11레벨부터는 확인하지 못했다 */
+export const GEM_ATTACK: Record<number, number> = { 6: 0.45, 7: 0.6, 8: 0.8, 9: 1, 10: 1.2 };
+
 // ---- 연마: [이름, 등장 확률 %, 일반 6단계와 번뜩임 수치]. 유저 가이드 값 ----
 export type PolishKey = 'w12' | 'w35' | 'a12' | 'a35';
 export const POLISH: Record<PolishKey, [string, number, number[]][]> = {

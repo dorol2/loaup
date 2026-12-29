@@ -1,7 +1,7 @@
 // 오픈 API 응답 해석. 마력 주입과 보석은 공식 문서에 세부 형식이 없어 여러 모양을 받아들인다
 import { OPTION_BASE } from './data';
 import { phaseMultiplier } from './infusion';
-import type { RosterMember, SlotKind } from './types';
+import type { EffectLine, RosterMember, SlotKind } from './types';
 
 const stripTags = (s: string) => s.replace(/<[^>]*>/g, '');
 
@@ -57,6 +57,38 @@ export function parseInfusion(tooltip: unknown, kind: SlotKind): { phase: number
   }
   return lines.length === 3 ? { phase, lines } : null;
 }
+
+const EFFECT = /^[^가-힣]*([가-힣][가-힣\s/·]*?)\s*\+?\s*([\d,]+(?:\.\d+)?)\s*(%?)/;
+
+const effectName = (s: string) => {
+  const name = s.trim().replace(/\s+/g, ' ');
+  return /힘|민첩|지능/.test(name) ? '힘·민첩·지능' : name;
+};
+
+const toLine = (src: EffectLine['src'], text: string): EffectLine | null => {
+  const m = text.match(EFFECT);
+  const value = m ? +m[2].replace(/,/g, '') : 0;
+  return m && value > 0 ? { src, name: effectName(m[1]), value, pct: !!m[3] } : null;
+};
+
+/** 장비 한 개의 연마 효과(최대 5줄) */
+export function parsePolish(tooltip: unknown): EffectLine[] {
+  const known = /공격력|힘|민첩|지능|마나|생명력|무력화|극대화|숙련도|가호|성흔/;
+  return sections(tooltip)
+    .filter((x) => /연마/.test(x) && !/위상|마력\s*주입/.test(x))
+    .flatMap((x) => x.split('\n'))
+    .filter((x) => !/단계|레벨/.test(x))
+    .map((x) => toLine('연마', x))
+    .filter((x): x is EffectLine => !!x && known.test(x.name))
+    .slice(0, 5);
+}
+
+/** 아크 그리드 젬 효과 합계 */
+export const parseGrid = (raw: { Effects?: { Name?: string; Tooltip?: string }[] | null } | null): EffectLine[] =>
+  (raw?.Effects ?? []).flatMap((x) => {
+    const m = stripTags(x.Tooltip ?? '').match(/([\d,]+(?:\.\d+)?)\s*%/);
+    return x.Name && m ? [{ src: '아크 그리드' as const, name: effectName(x.Name), value: +m[1].replace(/,/g, ''), pct: true }] : [];
+  });
 
 const asText = (v: unknown) => stripTags(typeof v === 'string' ? v : JSON.stringify(v ?? ''));
 const validLevel = (n: number) => (n > 0 && n < 13 ? n : 0);
