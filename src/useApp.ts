@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { applyCharacter, applyCorePrices, applyMaterials, fetchCharacter, fetchCorePrices, fetchMarket, fetchMaterials, fetchRoster } from './lib/api';
+import { applyCharacter, applyCorePrices, applyMaterials, fetchCharacter, fetchCorePrices, fetchMarket, fetchMaterials, fetchPowers, fetchRoster } from './lib/api';
 import { clock } from './lib/format';
 import { isEdited, loadState, memoOf, withMemo } from './lib/state';
 import * as store from './lib/store';
@@ -18,6 +18,9 @@ export function useApp() {
   const [message, setMessage] = useState<Message>({ text: '' });
   const [unread, setUnread] = useState<unknown[]>([]);
   const [roster, setRoster] = useState<RosterMember[]>(() => store.get<{ data: RosterMember[] }>('roster')?.data ?? []);
+  const [powers, setPowers] = useState<Record<string, number>>({});
+  const [powerNote, setPowerNote] = useState('');
+  const readingPowers = useRef(false);
   const [busy, setBusy] = useState(false);
 
   const update = useCallback<Update>((f) => {
@@ -85,6 +88,22 @@ export function useApp() {
     [update],
   );
 
+  const loadPowers = useCallback(
+    async (force: boolean) => {
+      if (!key || !roster.length || readingPowers.current) return;
+      readingPowers.current = true;
+      setPowerNote('전투력을 불러오는 중…');
+      try {
+        await fetchPowers(key, roster.map((x) => x.name), force, setPowers);
+        setPowerNote('');
+      } catch (e) {
+        setPowerNote(errorText(e));
+      }
+      readingPowers.current = false;
+    },
+    [key, roster],
+  );
+
   // 처음 열 때 한 번. 고친 값이 있으면 캐릭터는 덮어쓰지 않고 시세만 갱신한다
   const started = useRef(false);
   useEffect(() => {
@@ -121,7 +140,7 @@ export function useApp() {
   };
 
   return {
-    state, update, message, setMessage, busy, unread, roster, hasKey: !!key, loadedName, saveKey, forgetKey, copyUnread,
+    state, update, message, setMessage, busy, unread, roster, powers, powerNote, loadPowers, hasKey: !!key, loadedName, saveKey, forgetKey, copyUnread,
     loadCharacter: (name: string) => load(key, name, true),
     loadPrices: (force = true) => load(key, null, force),
   };

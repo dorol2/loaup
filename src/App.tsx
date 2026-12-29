@@ -44,7 +44,7 @@ export function App() {
       <Header app={app} tab={tab} />
       {/* 고치는 중인 내용이 탭을 옮겨도 남도록 숨기기만 한다 */}
       <main hidden={tab !== 'me'}>
-        <CharacterStatus app={app} roster={<Roster app={app} />}>
+        <CharacterStatus app={app}>
           <Loader key={app.loadedName} app={app} />
         </CharacterStatus>
         <EffectSummary st={st} />
@@ -67,6 +67,7 @@ export function App() {
           <ScrollCompare st={st} input={app.state} update={update} />
         </main>
       )}
+      {tab === 'roster' && <main><Roster app={app} /></main>}
       {tab === 'table' && (
         <main>
           <OptionTables env={st.e} cp={st.h.cp} />

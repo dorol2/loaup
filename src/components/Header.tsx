@@ -3,7 +3,7 @@ import { powerChange } from '../lib/recommend';
 import { characterOf, isEdited } from '../lib/state';
 import type { AppModel } from '../useApp';
 
-export const TABS = [['me', '내 캐릭터'], ['up', '추천'], ['infuse', '마력 주입'], ['table', '수치표']] as const;
+export const TABS = [['me', '내 캐릭터'], ['up', '추천'], ['infuse', '마력 주입'], ['table', '수치표'], ['roster', '원정대']] as const;
 export type Tab = (typeof TABS)[number][0];
 
 const round = (n: number) => nf.format(+n.toFixed(2));

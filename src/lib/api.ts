@@ -83,7 +83,7 @@ export const fetchCharacter = (key: string, name: string, force: boolean) =>
       engravings: (eng?.Effects ?? []).map((x) => [String(x.Name ?? '').replace(/\s*Lv\..*$/, ''), x.Level, x.EnhanceLevel]),
       gems: parseGems(skills),
       effects: [...(eq ?? []).flatMap((x) => parsePolish(x.Tooltip)), ...parseGrid(grid)],
-      combatPower: +String(profile?.CombatPower ?? '').replace(/,/g, '') || 0,
+      combatPower: toNumber(profile?.CombatPower),
       baseAttack: parseBaseAttack((profile?.Stats ?? []).filter((x) => /공격력|attack/i.test(x.Type))),
     };
   });
@@ -95,6 +95,36 @@ export async function fetchRoster(key: string, name: string): Promise<RosterMemb
   const data = parseRoster(await call(key, `/characters/${encodeURIComponent(name)}/siblings`));
   store.set('roster', { at: Date.now(), data });
   return data;
+}
+
+const toNumber = (v: unknown) => +String(v ?? '').replace(/,/g, '') || 0;
+
+/**
+ * 원정대 캐릭터의 전투력. 목록 API에는 없어서 캐릭터마다 한 번씩 부른다.
+ * 하나 읽을 때마다 onRead로 알리고, 받아 둔 값은 다시 부르지 않는다
+ */
+export async function fetchPowers(key: string, names: string[], force: boolean, onRead: (all: Record<string, number>) => void) {
+  const saved = store.get<Record<string, Cached<number>>>('powers') ?? {};
+  const fresh = Object.fromEntries(names.flatMap((n) => (saved[n] ? [[n, saved[n]]] : [])));
+  const report = () => onRead(Object.fromEntries(Object.entries(fresh).map(([n, x]) => [n, x.data])));
+  const queue = names.filter((n) => force || !fresh[n] || Date.now() - fresh[n].at > ROSTER_TTL);
+  report();
+  const work = async () => {
+    for (let name = queue.shift(); name; name = queue.shift()) {
+      try {
+        const p = await call<RawProfile | null>(key, `/armories/characters/${encodeURIComponent(name)}/profiles`);
+        fresh[name] = { at: Date.now(), data: toNumber(p?.CombatPower) };
+      } catch (e) {
+        if (!(e instanceof HttpError)) {
+          queue.length = 0; // 호출 한도나 키 문제면 나머지도 실패한다
+          throw e;
+        }
+      }
+      store.set('powers', fresh);
+      report();
+    }
+  };
+  await Promise.all([work(), work(), work(), work()]);
 }
 
 /** 읽은 값을 상태에 넣는다. 같은 캐릭터면 못 읽은 항목에 예전 값을 남긴다 */

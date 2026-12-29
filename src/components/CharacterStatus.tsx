@@ -16,7 +16,7 @@ function Cell({ label, edited, children }: { label: string; edited?: boolean; ch
 }
 const Unread = () => <b className="unread">못 읽음</b>;
 
-export function CharacterStatus({ app, roster, children }: { app: AppModel; roster: ReactNode; children: ReactNode }) {
+export function CharacterStatus({ app, children }: { app: AppModel; children: ReactNode }) {
   const { state, update } = app;
   // 고치는 중인 사본. 적용하기 전에는 계산에 쓰지 않는다
   const [draft, setDraft] = useState<Character | null>(null);
@@ -55,8 +55,6 @@ export function CharacterStatus({ app, roster, children }: { app: AppModel; rost
     <section className="band me">
       <div className="in">
         {children}
-
-        {roster}
 
         <div className={editing ? 'bar on' : 'bar'}>
           <h2>현재 상태</h2>

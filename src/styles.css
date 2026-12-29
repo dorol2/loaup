@@ -90,11 +90,9 @@ summary { cursor: pointer; min-height: 44px; padding-top: 10px; }
 .cell label { font-size: 13px; margin-top: 6px; }
 
 /* 원정대 */
-.roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 6px; margin-top: 8px; }
-.roster button { padding: 8px 10px; text-align: left; border-color: var(--line); width: 100%; overflow-wrap: anywhere; line-height: 1.35; }
-.roster small { display: block; font-size: 13px; font-weight: 400; color: var(--soft); }
-.roster [aria-current] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); cursor: default; }
-.roster .more { text-align: center; color: var(--soft); }
+.members td:first-child small { display: block; color: var(--soft); font-size: 14px; font-weight: 400; }
+.members .act { width: 110px; }
+.members tr[aria-current] td:first-child b { color: var(--accent); }
 
 /* 방식 표시와 거르기 */
 .tag { display: inline-block; font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; white-space: nowrap; vertical-align: 1px; background: #fff; }
