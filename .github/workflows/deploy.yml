@@ -3,6 +3,7 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
+    paths-ignore: ['server/**', '.github/workflows/server.yml', '**.md']
   workflow_dispatch:
 
 permissions:
@@ -15,19 +16,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  server:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: server
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: server/go.mod
-          cache: false
-      - run: go vet ./... && go test -race ./...
-
   deploy:
     runs-on: ubuntu-latest
     environment:
