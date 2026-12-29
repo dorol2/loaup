@@ -91,8 +91,14 @@ const payoff = (env: Env, kind: SlotKind, phase: number, f: (total: number) => n
 
 const phaseGain = (env: Env, kind: SlotKind, lines: number[]) => linesValue(env, kind, lines, 1) * 0.15 + PHASE_STEP[kind];
 
+// 경로 계산에서 같은 슬롯을 여러 번 묻기 때문에 결과를 기억한다
+const memo = new Map<string, number>();
+
 /** 주입 n번 중 가장 좋은 결과만 저장할 때의 기대 이득 */
 export function bestOfN(env: Env, kind: SlotKind, lines: number[], phase: number, n: number): number {
+  const key = [env.atk, env.stat, env.w0, env.w1, kind, lines, phase, n].join();
+  const hit = memo.get(key);
+  if (hit !== undefined) return hit;
   const now = linesValue(env, kind, lines, phase);
   const v = payoff(env, kind, phase, (x) => Math.max(x, now));
   const order = [...v.keys()].sort((a, b) => v[a] - v[b]);
@@ -103,7 +109,22 @@ export function bestOfN(env: Env, kind: SlotKind, lines: number[], phase: number
     e += v[i] * (cur - prev);
     prev = cur;
   }
-  return Math.max(0, e - now);
+  const gain = Math.max(0, e - now);
+  if (memo.size > 2000) memo.clear();
+  memo.set(key, gain);
+  return gain;
+}
+
+/** 지금 옵션보다 gain만큼 좋은 값에 가장 가까운 옵션 3줄. 평균적인 결과를 나타낼 때 쓴다 */
+export function averageLines(env: Env, kind: SlotKind, lines: number[], phase: number, gain: number): number[] {
+  const now = linesValue(env, kind, lines, phase);
+  let best = lines;
+  let value = now;
+  for (const t of TRIPLES) {
+    const v = linesValue(env, kind, t, phase);
+    if (v > value && v <= now + gain) { best = t; value = v; }
+  }
+  return best.map((id) => Math.min(20, id));
 }
 
 export interface SlotRank {

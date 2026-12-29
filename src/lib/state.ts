@@ -1,6 +1,7 @@
 import { ENV_FIELDS } from './data';
+import { MATERIAL_PRICE } from './refine';
 import * as store from './store';
-import type { AppState, Character, Env } from './types';
+import type { AppState, Character, CharacterMemo, Env } from './types';
 
 const clone = <T,>(x: T): T => structuredClone(x);
 
@@ -15,6 +16,10 @@ const demoCharacter = (): AppState['h'] => ({
   m: { gem: {}, book: {} },
   est: 1,
   demo: 1,
+  art: Array(8).fill(0),
+  cal: {},
+  plan: [],
+  hide: [],
 });
 
 const sample = (): AppState => ({
@@ -29,6 +34,7 @@ const sample = (): AppState => ({
   gmod: '0',
   c: { slot: 4, p: 8, l0: 8, l1: 7, l2: 20, price: 300000 },
   h: demoCharacter(),
+  mat: { price: [...MATERIAL_PRICE], own: MATERIAL_PRICE.map(() => 0) },
   coef: 2,
 });
 
@@ -50,15 +56,32 @@ export const isEdited = (st: AppState) => !!st.base && fingerprint(characterOf(s
 /** 원래 상태로 되돌린다. 위상이 같은 슬롯의 경험치는 남긴다 */
 export function resetCharacter(st: AppState): AppState {
   if (!st.base) return st;
-  const c = clone(st.base);
+  const first = st.h.plan[0]?.before;
+  if (first) st = { ...st, h: { ...st.h, art: first.art, ov: first.ov, my: first.my, plan: [] }, mat: { ...st.mat, own: first.own } };
+  const c = clone(st.base!);
   c.s.forEach((s, i) => { if (st.s[i][0] === s[0]) s[1] = st.s[i][1]; });
   return withCharacter(st, c);
+}
+
+export const memoOf = (st: AppState): CharacterMemo =>
+  clone({ xp: st.s.map((s): [number, number] => [s[0], s[1]]), stat: st.e.stat, ov: st.h.ov, my: st.h.my, art: st.h.art, cal: st.h.cal });
+
+/** 다른 캐릭터로 바꿀 때 그 캐릭터에 직접 넣어 둔 값을 되살린다. 처음 보는 캐릭터면 비운다 */
+export function withMemo(st: AppState, memo: CharacterMemo | null): AppState {
+  const initialStat = ENV_FIELDS.find((f) => f.key === 'stat')!.initial;
+  return {
+    ...st,
+    s: st.s.map((s, i) => (memo && memo.xp[i]?.[0] === s[0] ? [s[0], memo.xp[i][1], ...s.slice(2)] : s)),
+    e: { ...st.e, stat: memo?.stat ?? initialStat },
+    h: { ...st.h, ov: memo?.ov ?? {}, my: memo?.my ?? [], art: memo?.art ?? Array(8).fill(0), cal: memo?.cal ?? {}, plan: [] },
+  };
 }
 
 export function loadState(): AppState {
   const saved = store.get<AppState>('state');
   const st = saved?.v === 1 ? saved : sample();
   st.h = { ...demoCharacter(), ...st.h };
+  st.mat ??= sample().mat;
   st.base ??= characterOf(st);
   // 예전 기본값(1)으로 저장된 스킬 위력 가치를 한 번만 2부 분석값으로 올린다
   if (!st.coef) {

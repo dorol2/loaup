@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { OPTION_BASE, PHASES, POLISH, type PolishKey } from '../lib/data';
-import { nf } from '../lib/format';
+import { nf, points } from '../lib/format';
 import { lineValue, phaseMultiplier } from '../lib/infusion';
 import type { Env, SlotKind } from '../lib/types';
 import { Section, Select } from './fields';
@@ -12,11 +12,11 @@ const PARTS: [PolishKey, string][] = [
 ];
 const short = (n: number) => nf.format(+n.toFixed(2));
 
-const Value = ({ power, raw }: { power: number; raw: string }) => (
-  <td><b>+{power.toFixed(power < 0.1 ? 3 : 2)}%</b><br /><span className="note">{raw}</span></td>
+const Value = ({ cp, power, raw }: { cp: number; power: number; raw: string }) => (
+  <td><b>+{points(cp, power)}</b><br /><span className="note">{raw}</span></td>
 );
 
-export function OptionTables({ env }: { env: Env }) {
+export function OptionTables({ env, cp }: { env: Env; cp: number }) {
   const [kind, setKind] = useState<SlotKind>('b');
   const [phase, setPhase] = useState(11);
   const [part, setPart] = useState<PolishKey>('w12');
@@ -24,7 +24,7 @@ export function OptionTables({ env }: { env: Env }) {
   return (
     <Section
       title="옵션별 전투력 표"
-      note="큰 숫자는 한 줄이 올려 주는 전투력 추정치, 작은 숫자는 게임에 표시되는 옵션 수치입니다. 기본 공격력과 힘·민첩·지능은 아래 시세와 캐릭터에 넣은 내 수치에 따라 달라집니다."
+      note="큰 숫자는 지금 내 전투력에서 한 줄이 올려 주는 점수(추정), 작은 숫자는 게임에 표시되는 옵션 수치입니다. 기본 공격력과 힘·민첩·지능은 내 캐릭터 탭에 넣은 내 수치에 따라 달라집니다."
     >
       <h3>마력 주입 한 줄</h3>
       <div className="grid">
@@ -39,7 +39,7 @@ export function OptionTables({ env }: { env: Env }) {
               <tr key={name}>
                 <td className="name">{name}</td>
                 {[0, 1, 2, 3, 4].map((g) => (
-                  <Value key={g} power={lineValue(env, kind, k * 5 + g, phase)} raw={short(OPTION_BASE[kind][k][g] * phaseMultiplier(phase)) + (k < 2 ? '%' : '')} />
+                  <Value key={g} cp={cp} power={lineValue(env, kind, k * 5 + g, phase)} raw={short(OPTION_BASE[kind][k][g] * phaseMultiplier(phase)) + (k < 2 ? '%' : '')} />
                 ))}
               </tr>
             ))}
@@ -55,7 +55,7 @@ export function OptionTables({ env }: { env: Env }) {
             {POLISH[part].map(([name, prob, v]) => (
               <tr key={name}>
                 <td className="name">{name}<br /><span className="note">확률 {prob}%</span></td>
-                {[0, 2, 5, 6].map((i) => <Value key={i} power={polish(name, v[i])} raw={short(v[i])} />)}
+                {[0, 2, 5, 6].map((i) => <Value key={i} cp={cp} power={polish(name, v[i])} raw={short(v[i])} />)}
               </tr>
             ))}
           </tbody>

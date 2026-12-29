@@ -1,7 +1,5 @@
 import { useState, type ReactNode } from 'react';
 import { GRADE_NAMES, OPTION_CHOICES, OPTION_NAMES, PHASES, REFINE_PARTS, SLOTS } from '../lib/data';
-import { nf } from '../lib/format';
-import { powerChange } from '../lib/recommend';
 import { characterOf, isEdited, resetCharacter, slotKey, withCharacter } from '../lib/state';
 import type { Character } from '../lib/types';
 import type { AppModel } from '../useApp';
@@ -18,7 +16,7 @@ function Cell({ label, edited, children }: { label: string; edited?: boolean; ch
 }
 const Unread = () => <b className="unread">못 읽음</b>;
 
-export function CharacterStatus({ app, children }: { app: AppModel; children: ReactNode }) {
+export function CharacterStatus({ app, roster, children }: { app: AppModel; roster: ReactNode; children: ReactNode }) {
   const { state, update } = app;
   // 고치는 중인 사본. 적용하기 전에는 계산에 쓰지 않는다
   const [draft, setDraft] = useState<Character | null>(null);
@@ -34,14 +32,14 @@ export function CharacterStatus({ app, children }: { app: AppModel; children: Re
   const origin = state.base ?? now;
   const editing = draft !== null;
   const edited = isEdited(state);
-  const change = edited && !editing ? powerChange(state.e, now, origin) : 0;
   const patch = (p: Partial<Character>) => setDraft((d) => d && { ...d, ...p });
 
   const toggle = () => {
     if (!draft) return setDraft(now);
     const clean = { ...draft, cp: Math.max(1, draft.cp), eng: draft.eng.map(([n, b, s]): [string, number, number] => [n.trim(), b, s]) };
     const names = (x: Character) => x.eng.map((e) => e[0]).join();
-    update((st) => withCharacter(st, clean));
+    // 적용 목록의 되돌리기 값이 어긋나지 않도록 목록을 비운다
+    update((st) => { const next = withCharacter(st, clean); return { ...next, h: { ...next.h, plan: [] } }; });
     setDraft(null);
     if (names(clean) !== names(now)) void app.loadPrices(false); // 새 각인의 각인서 시세
   };
@@ -54,26 +52,11 @@ export function CharacterStatus({ app, children }: { app: AppModel; children: Re
   const engravings = c.eng.map((x, i) => ({ x, i })).filter(({ x }) => editing || x[0]);
 
   return (
-    <section className="band top">
+    <section className="band me">
       <div className="in">
-        <div className="head">
-          <h1>
-            <span id="who">{state.h.demo ? '예시 캐릭터' : app.loadedName || '내 캐릭터'}</span>
-            <small>
-              전투력{' '}
-              {editing ? (
-                <NumberField id="d-cp" aria-label="전투력" min={0} value={c.cp} onCommit={(cp) => patch({ cp })} />
-              ) : (
-                <b>{nf.format(c.cp)}</b>
-              )}
-              <span id="gain" role="status">
-                {Math.abs(change) > 5e-5 &&
-                  `고친 상태의 예상 전투력 ${nf.format(+(origin.cp * (1 + change)).toFixed(2))} (${change > 0 ? '+' : ''}${(change * 100).toFixed(2)}%)`}
-              </span>
-            </small>
-          </h1>
-          {children}
-        </div>
+        {children}
+
+        {roster}
 
         <div className={editing ? 'bar on' : 'bar'}>
           <h2>현재 상태</h2>
@@ -82,11 +65,18 @@ export function CharacterStatus({ app, children }: { app: AppModel; children: Re
             {editing ? '적용하고 계산하기' : '직접 고치기'}
           </button>
           {editing ? (
-            <p>칸을 고친 뒤 적용하고 계산하기를 누르세요. 누르기 전에는 계산에 반영되지 않습니다.</p>
+            <p>칸을 고친 뒤 적용하고 계산하기를 누르세요. 누르기 전에는 계산에 반영되지 않습니다.{state.h.plan.length > 0 && ' 추천에서 적용한 목록은 비워집니다.'}</p>
           ) : (
             edited && <p>테두리가 있는 칸이 고친 값입니다. 원래대로를 누르면 처음 불러온 상태로 돌아갑니다.</p>
           )}
         </div>
+
+        {editing && (
+          <label className="cp">
+            전투력
+            <NumberField id="d-cp" min={0} value={+c.cp.toFixed(2)} onCommit={(cp) => patch({ cp })} />
+          </label>
+        )}
 
         <h3>재련</h3>
         <div className="cells" id="v-ref">

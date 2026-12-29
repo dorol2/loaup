@@ -50,6 +50,9 @@ export function Select({ value, options, onPick, ...rest }: {
   );
 }
 
+/** 확정, 천장, 확률, 드롭 표시 */
+export const TagMark = ({ tag }: { tag: string }) => <span className="tag" data-t={tag}>{tag}</span>;
+
 export function Section({ title, note, tint, children }: { title: string; note?: ReactNode; tint?: boolean; children: ReactNode }) {
   return (
     <section className={tint ? 'band tint' : 'band'}>

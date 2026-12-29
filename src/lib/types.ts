@@ -29,6 +29,44 @@ export interface Character {
   bad: number[]; // 읽지 못한 마력 주입 슬롯 번호
 }
 
+/** 원정대 캐릭터 */
+export interface RosterMember {
+  name: string;
+  server: string;
+  job: string;
+  itemLevel: number;
+}
+
+/** API가 주지 않아 직접 넣은 값. 캐릭터마다 따로 기억한다 */
+export interface CharacterMemo {
+  xp: [number, number][]; // 슬롯별 [위상, 위상 경험치]
+  stat: number;
+  ov: AppState['h']['ov'];
+  my: CustomCandidate[];
+  art?: number[];
+  cal?: AppState['h']['cal'];
+}
+
+/** 재련 재료의 개당 가격과 이미 가진 수량(귀속 포함) */
+export interface Materials {
+  price: number[];
+  own: number[];
+}
+
+export type Tag = '확정' | '천장' | '확률' | '드롭';
+
+/** 실제 전투력 변화로 맞춘 배율을 두는 단위 */
+export type GainKind = 'weapon' | 'bracer' | 'armor' | 'gem' | 'engraving' | 'infusion';
+
+/** 적용한 스펙업 한 건. before는 되돌릴 때 쓰는 직전 값 */
+export interface PlanStep {
+  name: string;
+  tag: Tag;
+  cost: number;
+  points: number;
+  before: { c: Character; art: number[]; own: number[]; ov: AppState['h']['ov']; my: CustomCandidate[] };
+}
+
 export interface Market {
   gem: Record<number, number>;
   book: Record<string, number>;
@@ -39,6 +77,7 @@ export interface CustomCandidate {
   n: string;
   p: number;
   c: number;
+  t?: Tag;
 }
 
 export interface Scroll {
@@ -65,7 +104,13 @@ export interface AppState {
     m: Market;
     est: number;
     demo: number;
+    art: number[]; // 부위별 장인의 기운(%)
+    cal: Partial<Record<GainKind, number>>;
+    plan: PlanStep[];
+    hide: Tag[]; // 후보에서 숨긴 방식
   };
+  mat: Materials;
+  target?: number;
   base?: Character;
   coef?: number;
 }

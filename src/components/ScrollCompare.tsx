@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { OPTION_CHOICES, PHASES, SLOTS } from '../lib/data';
-import { gold, percent, times } from '../lib/format';
+import { gold, points, times, toPoints } from '../lib/format';
 import { compareScroll } from '../lib/infusion';
 import type { AppState, Scroll } from '../lib/types';
 import type { Update } from '../useApp';
@@ -29,10 +29,10 @@ export function ScrollCompare({ st, input, update }: { st: AppState; input: AppS
       </p>
       <p id="vwhy">
         {unread
-          ? '위의 직접 고치기로 현재 위상과 옵션을 넣으면 비교합니다.'
+          ? '내 캐릭터 탭의 직접 고치기로 현재 위상과 옵션을 넣으면 비교합니다.'
           : r.gain <= 0
-            ? `지금 ${r.name}보다 피해가 ${percent(-r.gain)} 낮아집니다.`
-            : `주문서는 피해 +${percent(r.gain)}, 1%당 ${gold(st.c.price / r.gain)} 골드. 직접 돌려 같은 위상과 옵션 이상을 만들려면 평균 최소 ${times(r.tries)}, 약 ${gold(r.cost)} 골드입니다.`}
+            ? `지금 ${r.name}보다 전투력이 ${points(st.h.cp, -r.gain)} 낮아집니다.`
+            : `주문서는 전투력 +${points(st.h.cp, r.gain)}, 1점당 ${gold(st.c.price / toPoints(st.h.cp, r.gain))} 골드. 직접 돌려 같은 위상과 옵션 이상을 만들려면 평균 최소 ${times(r.tries)}, 약 ${gold(r.cost)} 골드입니다.`}
       </p>
     </Section>
   );

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { applyCharacter, applyCorePrices, fetchCharacter, fetchCorePrices, fetchMarket } from './lib/api';
+import { applyCharacter, applyCorePrices, applyMaterials, fetchCharacter, fetchCorePrices, fetchMarket, fetchMaterials, fetchRoster } from './lib/api';
 import { clock } from './lib/format';
-import { isEdited, loadState } from './lib/state';
+import { isEdited, loadState, memoOf, withMemo } from './lib/state';
 import * as store from './lib/store';
-import type { AppState } from './lib/types';
+import type { AppState, CharacterMemo, RosterMember } from './lib/types';
 
 export type Update = (f: (st: AppState) => AppState) => void;
 export interface Message { text: string; warning?: string; error?: boolean }
@@ -17,6 +17,7 @@ export function useApp() {
   const [loadedName, setLoadedName] = useState(() => store.get<string>('last') ?? '');
   const [message, setMessage] = useState<Message>({ text: '' });
   const [unread, setUnread] = useState<unknown[]>([]);
+  const [roster, setRoster] = useState<RosterMember[]>(() => store.get<{ data: RosterMember[] }>('roster')?.data ?? []);
   const [busy, setBusy] = useState(false);
 
   const update = useCallback<Update>((f) => {
@@ -37,14 +38,23 @@ export function useApp() {
       if (name)
         try {
           const { at, data } = await fetchCharacter(apiKey, name, force);
-          const r = applyCharacter(latest.current, data, store.get('last') === name);
-          update(() => r.state);
+          const before = latest.current;
+          const previous = store.get<string>('last');
+          const switched = !!previous && previous !== name && !before.h.demo;
+          if (switched) store.set('memo:' + previous, memoOf(before));
+          const r = applyCharacter(before, data, previous === name);
+          update(() => (switched ? withMemo(r.state, store.get<CharacterMemo>('memo:' + name)) : r.state));
           store.set('last', name);
           store.prune('char', 'char4:' + name);
           setLoadedName(name);
           setUnread(r.unread);
           done.push(`캐릭터를 불러왔습니다. (${clock(at)} 기준)`);
           if (r.missing.length) warning = `못 읽은 항목: ${r.missing.join(', ')}. 직접 고치기로 넣을 수 있습니다.`;
+          try {
+            setRoster(await fetchRoster(apiKey, name));
+          } catch {
+            done.push('원정대 목록은 불러오지 못했습니다.');
+          }
         } catch (e) {
           errors.add(errorText(e));
         }
@@ -59,6 +69,13 @@ export function useApp() {
         const { data } = await fetchMarket(apiKey, latest.current.h.eng, force);
         update((st) => ({ ...st, h: { ...st.h, m: data } }));
         if (!Object.keys(data.gem).length && !Object.keys(data.book).length) done.push('보석과 각인서 시세는 찾지 못했습니다.');
+      } catch (e) {
+        errors.add(errorText(e));
+      }
+      try {
+        const { data } = await fetchMaterials(apiKey, force);
+        update((st) => applyMaterials(st, data));
+        if (data.some((x) => !x)) done.push('재련 재료 일부는 시세를 찾지 못해 넣어 둔 값을 씁니다.');
       } catch (e) {
         errors.add(errorText(e));
       }
@@ -104,7 +121,7 @@ export function useApp() {
   };
 
   return {
-    state, update, message, setMessage, busy, unread, hasKey: !!key, loadedName, saveKey, forgetKey, copyUnread,
+    state, update, message, setMessage, busy, unread, roster, hasKey: !!key, loadedName, saveKey, forgetKey, copyUnread,
     loadCharacter: (name: string) => load(key, name, true),
     loadPrices: (force = true) => load(key, null, force),
   };

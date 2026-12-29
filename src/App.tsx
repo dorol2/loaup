@@ -1,33 +1,76 @@
-import { useDeferredValue } from 'react';
+import { useDeferredValue, useEffect, useState } from 'react';
 import { BudgetPlan } from './components/BudgetPlan';
+import { Calibration } from './components/Calibration';
 import { Candidates } from './components/Candidates';
 import { CharacterStatus } from './components/CharacterStatus';
 import { GoalTable } from './components/GoalTable';
+import { Header, TABS, type Tab } from './components/Header';
 import { InfusionDetail } from './components/InfusionDetail';
 import { Loader } from './components/Loader';
 import { Notes } from './components/Notes';
 import { OptionTables } from './components/OptionTables';
+import { Plan } from './components/Plan';
+import { RefineSettings } from './components/RefineSettings';
+import { Roster } from './components/Roster';
+import { RoutePlan } from './components/RoutePlan';
 import { ScrollCompare } from './components/ScrollCompare';
 import { Settings } from './components/Settings';
 import { useApp } from './useApp';
 
+const currentTab = (): Tab => TABS.find(([id]) => '#' + id === location.hash)?.[0] ?? 'me';
+
+function useTab(): Tab {
+  const [tab, setTab] = useState(currentTab);
+  useEffect(() => {
+    const change = () => {
+      setTab(currentTab());
+      scrollTo(0, 0);
+    };
+    addEventListener('hashchange', change);
+    return () => removeEventListener('hashchange', change);
+  }, []);
+  return tab;
+}
+
 export function App() {
   const app = useApp();
+  const tab = useTab();
   // 입력은 바로 보여주고, 무거운 계산은 한 박자 늦게 따라간다
   const st = useDeferredValue(app.state);
+  const { update } = app;
   return (
     <>
-      <CharacterStatus app={app}>
-        <Loader app={app} />
-      </CharacterStatus>
-      <Candidates st={st} update={app.update} />
-      <OptionTables env={st.e} />
-      <InfusionDetail st={st} input={app.state} update={app.update} />
-      <Settings env={app.state.e} update={app.update} />
-      <BudgetPlan st={st} input={app.state} update={app.update} />
-      <GoalTable st={st} input={app.state} update={app.update} />
-      <ScrollCompare st={st} input={app.state} update={app.update} />
-      <Notes />
+      <Header app={app} tab={tab} />
+      {/* 고치는 중인 내용이 탭을 옮겨도 남도록 숨기기만 한다 */}
+      <main hidden={tab !== 'me'}>
+        <CharacterStatus app={app} roster={<Roster app={app} />}>
+          <Loader key={app.loadedName} app={app} />
+        </CharacterStatus>
+        <RefineSettings state={app.state} update={update} />
+        <Settings env={app.state.e} update={update} />
+      </main>
+      {tab === 'up' && (
+        <main>
+          <Plan st={app.state} update={update} />
+          <Candidates st={st} input={app.state} update={update} />
+          <RoutePlan st={st} update={update} />
+          <Calibration st={st} update={update} />
+        </main>
+      )}
+      {tab === 'infuse' && (
+        <main>
+          <InfusionDetail st={st} input={app.state} update={update} />
+          <BudgetPlan st={st} input={app.state} update={update} />
+          <GoalTable st={st} input={app.state} update={update} />
+          <ScrollCompare st={st} input={app.state} update={update} />
+        </main>
+      )}
+      {tab === 'table' && (
+        <main>
+          <OptionTables env={st.e} cp={st.h.cp} />
+          <Notes />
+        </main>
+      )}
     </>
   );
 }

@@ -1,12 +1,14 @@
 import { REFINE_PARTS, SLOTS } from './data';
-import { parseBaseAttack, parseGems, parseInfusion } from './parse';
+import { parseBaseAttack, parseGems, parseInfusion, parseRoster } from './parse';
 import { characterOf } from './state';
+import { MATERIALS } from './refine';
 import * as store from './store';
-import type { AppState, Engraving, Market } from './types';
+import type { AppState, Engraving, Market, RosterMember } from './types';
 
 const API = 'https://developer-lostark.game.onstove.com';
 const CHARACTER_TTL = 3 * 60_000;
 const PRICE_TTL = 10 * 60_000;
+const ROSTER_TTL = 30 * 60_000;
 
 class HttpError extends Error {}
 
@@ -83,12 +85,21 @@ export const fetchCharacter = (key: string, name: string, force: boolean) =>
     };
   });
 
+/** 원정대 목록. 같은 원정대의 다른 캐릭터로 바꿀 때는 받아 둔 목록을 다시 쓴다 */
+export async function fetchRoster(key: string, name: string): Promise<RosterMember[]> {
+  const hit = store.get<Cached<RosterMember[]>>('roster');
+  if (hit && Date.now() - hit.at < ROSTER_TTL && hit.data.some((x) => x.name === name)) return hit.data;
+  const data = parseRoster(await call(key, `/characters/${encodeURIComponent(name)}/siblings`));
+  store.set('roster', { at: Date.now(), data });
+  return data;
+}
+
 /** 읽은 값을 상태에 넣는다. 같은 캐릭터면 못 읽은 항목에 예전 값을 남긴다 */
 export function applyCharacter(st: AppState, d: CharacterData, sameCharacter: boolean) {
   const keep = sameCharacter && !st.h.demo;
   const missing: string[] = [];
   const unread: unknown[] = [];
-  const h = { ...st.h, bad: [] as number[], demo: 0 };
+  const h = { ...st.h, bad: [] as number[], demo: 0, plan: [] };
   const valid = (v: number | undefined, max: number): v is number => Number.isInteger(v) && v! >= 0 && v! <= max;
 
   const seen: Record<string, number> = {};
@@ -187,6 +198,33 @@ export const applyCorePrices = (st: AppState, [a, b]: [CorePrice, CorePrice]): A
     a.bundle === b.bundle && [1, 10, 100].includes(a.bundle)
       ? { ...st.e, pa: a.price, pb: b.price, bundle: a.bundle }
       : { ...st.e, pa: a.price / a.bundle, pb: b.price / b.bundle, bundle: 1 },
+});
+
+/** 재련 재료의 개당 시세. 못 찾은 재료는 0 */
+export const fetchMaterials = (key: string, force: boolean) =>
+  cached<number[]>('mat', PRICE_TTL, force, async () => {
+    const all = await categories(key);
+    const parent = all.filter((x) => /재료|강화|성장/.test(x.CodeName ?? ''));
+    const saved = store.get<number>('cat');
+    const codes = [...new Set([...parent.map((x) => x.Code), ...(saved ? [saved] : []), ...parent.flatMap((x) => x.Subs ?? []).map((x) => x.Code)])];
+    let hit: number | undefined; // 한 번 찾은 분류부터 다시 본다
+    const out: number[] = [];
+    for (const name of MATERIALS) {
+      let price = 0;
+      for (const code of [...new Set([...(hit ? [hit] : []), ...codes])].slice(0, 8)) {
+        const x = (await searchMarket(key, code, name)).find((i) => i.Name === name);
+        if (!x) continue;
+        price = (x.CurrentMinPrice || x.RecentPrice || 0) / (x.BundleCount || 1);
+        hit = code;
+        break;
+      }
+      out.push(price);
+    }
+    return out;
+  });
+
+export const applyMaterials = (st: AppState, price: number[]): AppState => ({
+  ...st, mat: { ...st.mat, price: st.mat.price.map((old, i) => price[i] || old) },
 });
 
 /** 보석과 유물 각인서 시세 */

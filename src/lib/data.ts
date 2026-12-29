@@ -58,16 +58,15 @@ export const OPTION_CHOICES: [number, string][] = [
 
 // ---- 재련 ----
 export const REFINE_PARTS = ['무기', '완갑', '투구', '견갑', '상의', '하의', '장갑', '허리띠'];
-/** 재련 1단계당 전투력 %. 0→1단계에서 확인된 값을 모든 단계와 방어구에 적용한 추정치 */
-export const refineGain = (part: number) => (part < 2 ? 0.5 : 0.157);
-/** 무기 재련 평균 비용(골드). 키는 현재 단계, 2026-12-29 시세, 불씨 사용 */
-export const WEAPON_REFINE_COST: Record<number, number> = {
-  17: 638674, 18: 673986, 19: 1339309, 20: 1411368, 21: 2263559, 22: 2377355, 23: 5028033, 24: 5255238,
-};
+/**
+ * 재련 level→level+1의 전투력 %.
+ * 방어구: 0→1단계 0.157%(로아업)와 19→25단계 평균 0.22%(로펙) 사이를 직선으로 이었다. 무기·완갑은 0→1단계 0.5%만 확인됐다
+ */
+export const refineGain = (part: number, level: number) => (part < 2 ? 0.5 : 0.157 + 0.0029 * level);
 
 // ---- 보석, 각인 ----
-/** 보석 1개를 한 레벨 올릴 때 전투력 %. 1부(2025-07) 분석값 */
-export const GEM_GAIN: Record<number, number> = { 6: 0.76, 7: 0.8, 8: 0.79, 9: 0.78 };
+/** 보석 1개를 한 레벨 올릴 때 전투력 %. 10·11은 로펙 2부 값, 그 아래는 피해 +4%p와 기본 공격력으로 계산한 추정 */
+export const GEM_GAIN: Record<number, number> = { 6: 0.53, 7: 0.53, 8: 0.53, 9: 0.53, 10: 0.57, 11: 0.37 };
 /** 각인 1단계당 전투력 %. 2부 표본 분석값(로아 저울) */
 export const ENGRAVING_GAIN = 0.64;
 
@@ -106,3 +105,7 @@ export const ENV_FIELDS: { key: keyof Env; label: string; initial: number; optio
   { key: 'w0', label: '스킬 위력 1%의 가치', initial: 1.21 },
   { key: 'w1', label: '스킬 피해 1%의 가치', initial: 1 },
 ];
+
+// ---- 목표 전투력 ----
+/** 레이드 보상 단계가 바뀌는 전투력(로펙 표기). 2~9단계 */
+export const REWARD_POWER = [1100, 2200, 4750, 6100, 7500, 9600, 12700, 16100];

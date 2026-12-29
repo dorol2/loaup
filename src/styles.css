@@ -48,14 +48,25 @@ th:first-child, td:first-child { text-align: left; }
 .scroll { overflow-x: auto; }
 .scroll td { white-space: nowrap; }
 
-/* 맨 위: 캐릭터 */
-.top { border-bottom: 1px solid var(--line); background: var(--tint); }
-.head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 20px clamp(24px, 4vw, 56px); }
-h1 { font-size: clamp(30px, 4.2vw, 44px); line-height: 1.15; overflow-wrap: anywhere; }
-h1 small { display: block; font-size: 16px; font-weight: 400; color: var(--soft); margin-top: 8px; }
-h1 small b { font-size: 24px; color: var(--ink); }
-h1 input { max-width: 180px; }
-#gain { display: block; color: var(--accent); font-weight: 600; margin-top: 4px; }
+/* 맨 위: 이름, 전투력, 탭 */
+.top { background: var(--tint); padding-top: clamp(18px, 2.4vw, 28px); }
+.top > .in { padding: 0 max(4vw, 16px); max-width: calc(1180px + 2 * max(4vw, 16px)); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
+h1 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.15; overflow-wrap: anywhere; }
+.power { color: var(--soft); }
+.power b { font-size: 22px; color: var(--ink); }
+#gain { color: var(--accent); font-weight: 600; margin-left: 12px; }
+.tabs { padding: 0 max(4vw, 16px); margin-top: 12px; border-bottom: 1px solid var(--line); }
+.tabs .in { display: flex; gap: clamp(14px, 3vw, 32px); overflow-x: auto; }
+.tabs a { flex: none; min-height: 46px; padding: 10px 2px; color: var(--soft); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; }
+.tabs a:hover { color: var(--ink); }
+.tabs a:focus-visible { outline-offset: -2px; }
+.tabs [aria-current] { color: var(--ink); border-color: var(--accent); }
+.tabs small { color: var(--accent); }
+.me { background: var(--tint); padding-top: 22px; }
+.loader { max-width: 640px; }
+.cp { max-width: 200px; }
+[hidden] { display: none !important; }
+.sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 #msg p { margin-top: 10px; overflow-wrap: anywhere; }
 #msg .warn { font-size: 14px; color: var(--soft); margin-top: 4px; }
 #msg .error, .unread { color: var(--warn); }
@@ -78,8 +89,34 @@ summary { cursor: pointer; min-height: 44px; padding-top: 10px; }
 .cell input, .cell select { padding: 4px 6px; margin-top: 4px; font-size: 15px; }
 .cell label { font-size: 13px; margin-top: 6px; }
 
+/* 원정대 */
+.roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 6px; margin-top: 8px; }
+.roster button { padding: 8px 10px; text-align: left; border-color: var(--line); width: 100%; overflow-wrap: anywhere; line-height: 1.35; }
+.roster small { display: block; font-size: 13px; font-weight: 400; color: var(--soft); }
+.roster [aria-current] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); cursor: default; }
+.roster .more { text-align: center; color: var(--soft); }
+
+/* 방식 표시와 거르기 */
+.tag { display: inline-block; font-size: 13px; font-weight: 400; line-height: 1.4; color: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; white-space: nowrap; vertical-align: 1px; background: #fff; }
+.tag[data-t='확정'] { color: var(--accent); border-color: var(--accent-light); }
+.filters { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 10px; }
+.check small { color: var(--soft); font-size: 14px; }
+
+/* 적용한 스펙업 */
+#plansum, #routesum { margin-top: 12px; font-size: 18px; }
+.plan { margin: 10px 0 0; padding: 0; list-style: none; counter-reset: p; }
+.plan li { display: grid; grid-template-columns: minmax(0, 1fr) 90px 90px; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); counter-increment: p; }
+.plan li > span:first-child::before { content: counter(p) '. '; color: var(--soft); }
+.plan li > span + span { text-align: right; }
+button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.cal { padding: 0; list-style: none; }
+.cal li { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.mats input { max-width: 150px; margin-left: auto; display: block; text-align: right; }
+
 /* 전체 후보 */
-.candidates td:first-child { width: 46%; }
+.candidates .act { width: 84px; }
+.candidates td .note { font-size: 13px; }
+.candidates td:first-child { width: 42%; }
 .candidates input { max-width: 130px; margin-left: auto; display: block; text-align: right; }
 
 /* 마력 주입 자세히 */
@@ -96,7 +133,6 @@ summary { cursor: pointer; min-height: 44px; padding-top: 10px; }
 #verdict { font-size: 22px; font-weight: 700; margin-top: 20px; color: var(--accent); }
 
 @media (max-width: 760px) {
-  .head { grid-template-columns: minmax(0, 1fr); }
   .cells { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
@@ -108,8 +144,16 @@ summary { cursor: pointer; min-height: 44px; padding-top: 10px; }
   .candidates td:first-child { grid-column: 1 / -1; width: auto; }
   .candidates td[data-l]::before { content: attr(data-l); display: block; font-size: 13px; color: var(--soft); }
   .candidates input { max-width: none; }
+  .candidates .act { grid-column: 1 / -1; width: auto; }
+  .candidates .act:empty { display: none; }
+  .candidates .act button { width: 100%; }
+  #gain { display: block; margin-left: 0; }
+  .plan li { grid-template-columns: minmax(0, 1fr) 64px 64px; }
 }
 @media (max-width: 480px) {
   .cells, .cells.wide, .cells.five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.narrow { max-width: 240px; }
+.cuts { margin-top: 12px; }
+.cuts + .btns { margin-top: 4px; }

@@ -1,7 +1,7 @@
 // 오픈 API 응답 해석. 마력 주입과 보석은 공식 문서에 세부 형식이 없어 여러 모양을 받아들인다
 import { OPTION_BASE } from './data';
 import { phaseMultiplier } from './infusion';
-import type { SlotKind } from './types';
+import type { RosterMember, SlotKind } from './types';
 
 const stripTags = (s: string) => s.replace(/<[^>]*>/g, '');
 
@@ -90,6 +90,20 @@ export function parseGems(skills: unknown): { levels: number[]; sample: unknown 
     : { skills: list.length, keys: Object.keys((list[0] ?? {}) as object), gems: raw.length, first: JSON.stringify(raw[0] ?? null).slice(0, 3000) };
   return { levels, sample };
 }
+
+interface RawSibling { ServerName?: string; CharacterName?: string; CharacterClassName?: string; ItemAvgLevel?: string | number; ItemMaxLevel?: string | number }
+
+/** 원정대 목록. 아이템 레벨이 높은 순 */
+export const parseRoster = (raw: RawSibling[] | null): RosterMember[] =>
+  (raw ?? [])
+    .filter((x) => x.CharacterName)
+    .map((x) => ({
+      name: x.CharacterName!,
+      server: x.ServerName ?? '',
+      job: x.CharacterClassName ?? '',
+      itemLevel: +String(x.ItemAvgLevel ?? x.ItemMaxLevel ?? 0).replace(/,/g, '') || 0,
+    }))
+    .sort((a, b) => b.itemLevel - a.itemLevel);
 
 /** 프로필 툴팁에서 기본 공격력을 찾는다 */
 export function parseBaseAttack(stats: { Tooltip?: string | string[] }[]): number | null {

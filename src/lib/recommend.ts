@@ -1,33 +1,56 @@
-import {
-  ENGRAVING_GAIN, GEM_GAIN, MAX_PHASE, PHASE_STEP, REFINE_PARTS, SLOTS, WEAPON_REFINE_COST, refineGain,
-} from './data';
+import { ENGRAVING_GAIN, GEM_GAIN, MAX_PHASE, PHASE_STEP, REFINE_PARTS, SLOTS, refineGain } from './data';
 import { gold, nf } from './format';
-import { bestOfN, infuseCost, linesValue, phaseMultiplier, triesToNextPhase } from './infusion';
-import type { AppState, Character, Env } from './types';
+import { averageLines, bestOfN, infuseCost, linesValue, phaseMultiplier, triesToNextPhase } from './infusion';
+import { boosterName, refineCost } from './refine';
+import { characterOf, withCharacter } from './state';
+import type { AppState, Character, GainKind, PlanStep, Tag } from './types';
 
-export type Source = '확률 기반' | '추정' | '직접 입력' | '입력 필요';
+export type Source = '확률 기반' | '추정' | '실측 반영' | '직접 입력' | '입력 필요';
 
 export interface Candidate {
   id: string;
   kind: string;
   name: string;
-  gain: number;
+  gain: number; // 전투력 %
   cost: number;
+  tag: Tag;
   source: Source;
   tip: string;
+  gainKind?: GainKind;
   custom?: number; // 직접 추가한 후보의 번호
+  /** 적용한 뒤의 상태. 없으면 적용할 수 없는 후보다 */
+  apply?: (st: AppState) => AppState;
 }
 
+export const TAGS: Tag[] = ['확정', '천장', '확률', '드롭'];
+export const GAIN_KINDS: Record<GainKind, string> = {
+  weapon: '무기 재련', bracer: '완갑 재련', armor: '방어구 재련', gem: '보석', engraving: '각인', infusion: '마력 주입',
+};
+
 export const isReady = (x: Candidate) => x.gain > 0 && x.cost > 0;
+export const refineKind = (part: number): GainKind => (part === 0 ? 'weapon' : part === 1 ? 'bracer' : 'armor');
+/** 보석을 팔 때 떼는 수수료를 뺀 비율 */
+const RESALE = 0.95;
+
+const editCharacter = (st: AppState, f: (c: Character) => void) => {
+  const c = characterOf(st);
+  f(c);
+  return withCharacter(st, c);
+};
+const dropOverride = (st: AppState, id: string) => {
+  const { [id]: _, ...ov } = st.h.ov;
+  return { ...st, h: { ...st.h, ov } };
+};
 
 /** 할 수 있는 스펙업 전체. 1%당 골드가 싼 순, 값이 빈 항목은 뒤로 */
 export function candidates(st: AppState): Candidate[] {
   const { h, e } = st;
   const out: Candidate[] = [];
-  const add = (id: string, kind: string, name: string, gain: number, cost: number, source: Source, tip: string) => {
-    const o = h.ov[id] ?? {};
-    const edited = (o.g ?? 0) > 0 || (o.c ?? 0) > 0;
-    out.push({ id, kind, name, gain: o.g || gain, cost: o.c || cost, source: edited ? '직접 입력' : source, tip });
+  const add = (x: Omit<Candidate, 'source'> & { source?: Source }) => {
+    const o = h.ov[x.id] ?? {};
+    const k = x.gainKind && h.cal[x.gainKind];
+    const source = o.g || o.c ? '직접 입력' : k ? '실측 반영' : (x.source ?? '추정');
+    out.push({ ...x, gain: o.g || x.gain * (k || 1), cost: o.c || x.cost, source });
   };
 
   st.s.forEach((s, i) => {
@@ -38,70 +61,165 @@ export function candidates(st: AppState): Candidate[] {
     const n = canRise ? Math.round(triesToNextPhase(phase, xp)) : 50;
     const option = bestOfN(e, kind, lines, phase, n);
     const scaled = ((linesValue(e, kind, lines, phase) + option) / phaseMultiplier(phase)) * 0.15;
-    add(
-      `m${i}-${s.join('.')}`, '마력 주입',
-      canRise ? `${name} ${phase}→${phase + 1}위상` : `${name} 옵션 다시 뽑기 50번`,
-      option + (canRise ? PHASE_STEP[kind] + scaled : 0), n * infuseCost(e, kind), '확률 기반',
-      `평균 ${n}번 주입, 더 좋은 옵션만 저장`,
-    );
+    add({
+      id: `m${i}-${s.join('.')}`, kind: '마력 주입', gainKind: 'infusion', tag: canRise ? '천장' : '확률', source: '확률 기반',
+      name: canRise ? `${name} ${phase}→${phase + 1}위상` : `${name} 옵션 다시 뽑기 50번`,
+      gain: option + (canRise ? PHASE_STEP[kind] + scaled : 0), cost: n * infuseCost(e, kind),
+      tip: `평균 ${n}번 주입, 더 좋은 옵션만 저장`,
+      // 옵션은 이만큼 주입했을 때의 평균 결과로 바꿔 둔다. 그대로 두면 다음 단계에서 같은 개선을 또 세게 된다
+      apply: canRise
+        ? (p) => editCharacter(p, (c) => { c.s[i] = [phase + 1, 0, ...averageLines(e, kind, lines, phase, option)]; })
+        : undefined,
+    });
   });
 
   REFINE_PARTS.forEach((name, i) => {
     const lv = h.ref[i];
     if (lv == null || lv > 24) return;
-    const cost = i === 0 ? (WEAPON_REFINE_COST[lv] ?? 0) : 0;
-    add(`r${i}-${lv}`, '재련', `${name} ${lv}→${lv + 1}단계`, refineGain(i), cost, '추정', cost ? '불씨 사용 평균' : '평균 비용을 넣으세요');
+    const r = refineCost(i, lv, h.art[i] ?? 0, st.mat);
+    add({
+      id: `r${i}-${lv}`, kind: '재련', gainKind: refineKind(i), tag: '천장', name: `${name} ${lv}→${lv + 1}단계`, gain: refineGain(i, lv), cost: r.cost,
+      tip: `평균 ${r.mean.toFixed(1)}번, ${boosterName(i)} ${r.boost ? '사용' : '없이'}, 장기백 ${gold(r.worst)}`,
+      apply: (p) => {
+        const next = editCharacter(p, (c) => { c.ref[i] = lv + 1; });
+        return {
+          ...next,
+          h: { ...next.h, art: next.h.art.map((a, j) => (j === i ? 0 : a)) },
+          mat: { ...p.mat, own: p.mat.own.map((n, j) => Math.max(0, Math.round(n - r.used[j]))) },
+        };
+      },
+    });
   });
 
-  h.eng.forEach(([name, book]) => {
+  h.eng.forEach(([name, book], i) => {
     if (!name || book > 3) return;
     const price = h.m.book[name];
-    add(
-      `e${name}${book}`, '각인', `${name} 유물 ${book}→${book + 1}단계`, ENGRAVING_GAIN, price ? price * 5 : 0, '추정',
-      price ? `각인서 5권, 권당 ${gold(price)}` : '각인서 5권 값을 넣으세요',
-    );
+    add({
+      id: `e${name}${book}`, kind: '각인', gainKind: 'engraving', tag: '확정', name: `${name} 유물 ${book}→${book + 1}단계`, gain: ENGRAVING_GAIN, cost: price ? price * 5 : 0,
+      tip: price ? `각인서 5권, 권당 ${gold(price)}` : '각인서 5권 값을 넣으세요',
+      apply: (p) => editCharacter(p, (c) => { c.eng[i][1] = book + 1; }),
+    });
   });
 
   [...new Set(h.gem)].filter((lv) => lv > 0 && lv < 12).forEach((lv) => {
     const same = h.m.gem[lv];
     const next = h.m.gem[lv + 1];
-    const merge = same ? same * (lv > 10 ? 1 : 2) : 0;
-    const cost = merge && next ? Math.min(merge, next) : merge || next || 0;
-    add(
-      `g${lv}`, '보석', `보석 1개 ${lv}→${lv + 1}레벨`, GEM_GAIN[lv] ?? 0, cost, '추정',
-      cost ? (cost === next ? '완제품 구매' : '같은 레벨을 사서 합성') : '비용을 넣으세요',
-    );
+    const merge = same ? same * (lv > 10 ? 1 : 2) : 0; // 11레벨은 2개, 그 아래는 3개를 합친다
+    const swap = next ? Math.max(1, next - (same ?? 0) * RESALE) : 0;
+    const cost = merge && swap ? Math.min(merge, swap) : merge || swap;
+    add({
+      id: `g${lv}`, kind: '보석', gainKind: 'gem', tag: '확정', name: `보석 1개 ${lv}→${lv + 1}레벨`, gain: GEM_GAIN[lv] ?? 0, cost,
+      tip: !cost ? '비용을 넣으세요' : cost === merge ? '같은 레벨을 사서 합성' : same ? '윗레벨을 사고 쓰던 보석 판매' : '윗레벨 구매',
+      apply: (p) => editCharacter(p, (c) => { c.gem[c.gem.indexOf(lv)] = lv + 1; }),
+    });
   });
 
-  add('polish', '연마', '연마 효과 변환', 0, 0, '입력 필요', '원하는 효과까지 드는 평균 비용');
-  add('grid', '아크 그리드', '젬 교체', 0, 0, '입력 필요', '바꿀 젬의 전투력 증가와 비용');
+  add({ id: 'polish', kind: '연마', tag: '확률', name: '연마 효과 변환', gain: 0, cost: 0, source: '입력 필요', tip: '원하는 효과까지 드는 평균 비용', apply: (p) => dropOverride(p, 'polish') });
+  add({ id: 'grid', kind: '아크 그리드', tag: '드롭', name: '젬 교체', gain: 0, cost: 0, source: '입력 필요', tip: '바꿀 젬의 전투력 증가와 비용', apply: (p) => dropOverride(p, 'grid') });
   h.my.forEach((x, i) =>
     out.push({
-      id: `my${i}`, custom: i, kind: x.k, name: x.n, gain: (x.p / h.cp) * 100, cost: x.c, source: '직접 입력', tip: `전투력 +${nf.format(x.p)}`,
+      id: `my${i}`, custom: i, kind: x.k, name: x.n, gain: (x.p / h.cp) * 100, cost: x.c, tag: x.t ?? '확정', source: '직접 입력', tip: `전투력 +${nf.format(x.p)}`,
+      apply: (p) => ({ ...p, h: { ...p.h, my: p.h.my.filter((_, j) => j !== i) } }),
     }),
   );
 
-  const shown = out.filter((x) => h.est || x.source !== '추정');
+  const shown = out.filter((x) => (h.est || x.source !== '추정') && !h.hide.includes(x.tag));
   return [
     ...shown.filter(isReady).sort((a, b) => a.cost / a.gain - b.cost / b.gain),
     ...shown.filter((x) => !isReady(x)),
   ];
 }
 
+// ---- 적용과 되돌리기 ----
+
+const snapshot = (st: AppState): PlanStep['before'] =>
+  structuredClone({ c: characterOf(st), art: st.h.art, own: st.mat.own, ov: st.h.ov, my: st.h.my });
+
+/** 후보를 적용한다. 전투력도 예상 증가분만큼 올려 다음 후보의 점수가 이어지게 한다 */
+export function applyCandidate(st: AppState, x: Candidate): AppState {
+  if (!x.apply || !isReady(x)) return st;
+  const points = (st.h.cp * x.gain) / 100;
+  const next = x.apply(st);
+  const step: PlanStep = { name: x.name, tag: x.tag, cost: x.cost, points, before: snapshot(st) };
+  return { ...next, h: { ...next.h, cp: st.h.cp + points, plan: [...st.h.plan, step] } };
+}
+
+/** 마지막으로 적용한 것 하나를 되돌린다 */
+export function undoLast(st: AppState): AppState {
+  const step = st.h.plan.at(-1);
+  if (!step) return st;
+  const { c, art, own, ov, my } = structuredClone(step.before);
+  const back = withCharacter(st, c);
+  return { ...back, h: { ...back.h, art, ov, my, plan: st.h.plan.slice(0, -1) }, mat: { ...st.mat, own } };
+}
+
+/** 적용한 상태를 새 출발점으로 삼는다 */
+export const keepPlan = (st: AppState): AppState => ({ ...st, base: characterOf(st), h: { ...st.h, plan: [] } });
+
+// ---- 목표 전투력까지의 순서 ----
+
+export interface RouteRow { name: string; tag: Tag; count: number; cost: number; total: number; cp: number }
+export interface Route { rows: RouteRow[]; cp: number; cost: number; reached: boolean }
+
+const MAX_STEPS = 400;
+/** "무기 17→18단계"를 [무기, 17, 18, 단계]로 나눈다 */
+const parts = (name: string) => name.match(/^(.*?)(\d+)→(\d+)(.*)$/);
+
+/** 매번 1점당 골드가 가장 싼 후보를 골라 목표에 닿을 때까지 적용한 순서 */
+export function routeTo(start: AppState, target: number): Route {
+  let st = start;
+  let cost = 0;
+  const rows: RouteRow[] = [];
+  for (let i = 0; i < MAX_STEPS && st.h.cp < target; i++) {
+    const x = candidates(st).find((c) => c.apply && isReady(c));
+    if (!x) break;
+    const next = applyCandidate(st, x);
+    st = { ...next, h: { ...next.h, plan: [] } };
+    cost += x.cost;
+    // 같은 부위를 이어서 올리면 한 줄로 합친다
+    const last = rows.at(-1);
+    const a = last && parts(last.name);
+    const b = parts(x.name);
+    if (last && a && b && x.kind !== '보석' && a[1] === b[1] && a[4] === b[4] && a[3] === b[2])
+      Object.assign(last, { name: `${a[1]}${a[2]}→${b[3]}${a[4]}`, count: last.count + 1, cost: last.cost + x.cost, total: cost, cp: st.h.cp });
+    else if (last && b && last.name === x.name) Object.assign(last, { count: last.count + 1, cost: last.cost + x.cost, total: cost, cp: st.h.cp });
+    else rows.push({ name: x.name, tag: x.tag, count: 1, cost: x.cost, total: cost, cp: st.h.cp });
+  }
+  return { rows, cp: st.h.cp, cost, reached: st.h.cp >= target };
+}
+
+/** 게임에서 확인한 전투력 증가로 그 종류의 환산 배율을 맞춘다 */
+export function calibrate(st: AppState, x: Candidate, actualPoints: number): AppState {
+  if (!x.gainKind || !(actualPoints > 0) || !(x.gain > 0)) return st;
+  const raw = x.gain / (st.h.cal[x.gainKind] || 1);
+  const { [x.id]: _, ...ov } = st.h.ov;
+  return { ...st, h: { ...st.h, ov, cal: { ...st.h.cal, [x.gainKind]: ((actualPoints / st.h.cp) * 100) / raw } } };
+}
+
+// ---- 고친 상태의 예상 전투력 ----
+
 /** 환산값이 있는 요소만 곱한 전투력 지수. 원래 못 읽은 칸을 채운 것은 상승으로 치지 않는다 */
-function power(env: Env, c: Character, base: Character): number {
+function power(st: AppState, c: Character, base: Character): number {
+  const env = st.e;
+  const k = (kind: GainKind) => st.h.cal[kind] || 1;
   let v = 1;
   const up = (x: number) => { v *= 1 + x / 100; };
-  c.ref.forEach((lv, i) => base.ref[i] != null && up((lv ?? 0) * refineGain(i)));
+  c.ref.forEach((lv, i) => { if (base.ref[i] != null) for (let n = 0; n < (lv ?? 0); n++) up(refineGain(i, n) * k(refineKind(i))); });
   c.s.forEach(([phase, , ...lines], i) => {
     if (c.bad.includes(i) || base.bad.includes(i)) return;
     const kind = SLOTS[i][1];
-    up(linesValue(env, kind, lines, phase) + PHASE_STEP[kind] * (phase - 1));
+    up((linesValue(env, kind, lines, phase) + PHASE_STEP[kind] * (phase - 1)) * k('infusion'));
   });
-  c.eng.forEach((x, i) => x[0] && base.eng[i][0] && up((x[1] + x[2]) * ENGRAVING_GAIN));
-  if (base.gem.length) c.gem.forEach((lv) => { for (let k = 6; k < Math.min(lv, 10); k++) up(GEM_GAIN[k]); });
+  c.eng.forEach((x, i) => x[0] && base.eng[i][0] && up((x[1] + x[2]) * ENGRAVING_GAIN * k('engraving')));
+  if (base.gem.length) c.gem.forEach((lv) => { for (let n = 6; n < lv; n++) up(GEM_GAIN[n] * k('gem')); });
   return v;
 }
 
 /** 원래 상태와 비교한 예상 전투력 변화율 */
-export const powerChange = (env: Env, now: Character, base: Character) => power(env, now, base) / power(env, base, base) - 1;
+export const powerChange = (st: AppState, now: Character, base: Character) => power(st, now, base) / power(st, base, base) - 1;
+
+/** 화면에서 누른 후보를 지금 상태 기준으로 다시 찾아 적용한다. 빠르게 두 번 눌러도 같은 단계가 두 번 들어가지 않는다 */
+export function applyById(st: AppState, id: string): AppState {
+  const x = candidates(st).find((c) => c.id === id);
+  return x ? applyCandidate(st, x) : st;
+}
