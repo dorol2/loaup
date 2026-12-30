@@ -7,9 +7,11 @@ import type { PolishGear } from './types';
  *
  * 부위별 능력치는 공식 홈페이지 전투정보실의 기본 효과 값이다(2026-12-30). 아이템 레벨이 5 오를 때마다 STEP배가 된다.
  * 능력치가 전투력으로 바뀌는 식은 로펙 시뮬레이터에서 14부위를 0~5단계로 바꿔 확인했다. 로펙은 하의와 장갑의
- * 능력치가 서로 바뀌어 있어 두 부위는 비교에서 뺐다. 재련은 따로 곱해져 이 비율을 바꾸지 않는다.
+ * 능력치가 서로 바뀌어 있어 두 부위는 로스트빌드와 비교했다. 재련은 따로 곱해져 이 비율을 바꾸지 않는다.
  */
 const STEP = 1.02834;
+/** 장비 밖에서 오는 [무기 공격력, 힘·민첩·지능]. 로스트빌드의 한 단계 증가분에서 거꾸로 구했다 */
+const ELSEWHERE = [7000, 33700];
 /** [부위, 묶음(0: 무기 공격력, 1: 힘·민첩·지능), 1750레벨의 능력치] */
 export const GEAR: [name: string, group: 0 | 1, stat: number][] = [
   ['무기', 0, 98690], ['완갑', 0, 96773], ['성물', 0, 94858], ['인장', 0, 92942],
@@ -36,7 +38,7 @@ export function gearGain(gear: (PolishGear | null)[], part: number, from: number
   const group = GEAR.map((_, i) => i).filter((i) => GEAR[i][1] === GEAR[part][1]);
   const known = group.flatMap((i) => (i !== part && gear[i] ? [gear[i]!.lv] : []));
   const mean = known.length ? known.reduce((a, b) => a + b, 0) / known.length : from;
-  const total = group.reduce((s, i) => s + amount(i, i === part ? from : (gear[i]?.lv ?? mean)), 0);
+  const total = group.reduce((s, i) => s + amount(i, i === part ? from : (gear[i]?.lv ?? mean)), ELSEWHERE[GEAR[part][1]]);
   return (Math.sqrt(1 + (amount(part, to) - amount(part, from)) / total) - 1) * 100;
 }
 
