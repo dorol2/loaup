@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PROXY, applyCharacter, applyCorePrices, applyMaterials, applyScrolls, fetchCharacter, fetchCorePrices, fetchMarket, fetchMaterials, fetchPowers, fetchRoster, fetchScrolls } from './lib/api';
+import { PROXY, applyCharacter, applyCorePrices, applyMaterials, applyScrolls, characterCache, fetchCharacter, fetchCorePrices, fetchMarket, fetchMaterials, fetchPowers, fetchRoster, fetchScrolls } from './lib/api';
 import { clock } from './lib/format';
 import { isEdited, loadState, memoOf, withMemo } from './lib/state';
+import { loadPeople, savePeople, toggleFavorite, visit } from './lib/people';
 import * as store from './lib/store';
 import type { AppState, CharacterMemo, RosterMember } from './lib/types';
 
@@ -20,6 +21,8 @@ export function useApp() {
   const [roster, setRoster] = useState<RosterMember[]>(() => store.get<{ data: RosterMember[] }>('roster')?.data ?? []);
   const [powers, setPowers] = useState<Record<string, number>>({});
   const [powerNote, setPowerNote] = useState('');
+  const [people, setPeople] = useState(loadPeople);
+  useEffect(() => savePeople(people), [people]);
   const readingPowers = useRef(false);
   const [busy, setBusy] = useState(false);
 
@@ -48,7 +51,8 @@ export function useApp() {
           const r = applyCharacter(before, data, previous === name);
           update(() => (switched ? withMemo(r.state, store.get<CharacterMemo>('memo:' + name)) : r.state));
           store.set('last', name);
-          store.prune('char', 'char5:' + name);
+          store.prune('char', characterCache(name));
+          setPeople((list) => visit(list, name));
           setLoadedName(name);
           setUnread(r.unread);
           done.push(`캐릭터 ${clock(at)} 기준.`);
@@ -147,6 +151,7 @@ export function useApp() {
 
   return {
     state, update, message, setMessage, busy, unread, roster, powers, powerNote, loadPowers, hasKey: !!key, canLoad: !!(key || PROXY), loadedName, saveKey, forgetKey, copyUnread,
+    people, toggleFavorite: (name: string) => setPeople((list) => toggleFavorite(list, name)),
     loadCharacter: (name: string) => load(key, name, true),
     loadPrices: (force = true) => load(key, null, force),
   };

@@ -180,3 +180,11 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 .narrow { max-width: 240px; }
 .cuts { margin-top: 12px; }
 .cuts + .btns { margin-top: 4px; }
+
+/* 즐겨찾기와 최근에 본 캐릭터 */
+#people { flex-basis: 100%; display: flex; gap: 6px; margin: 10px 0 0; padding: 0 0 4px; list-style: none; overflow-x: auto; }
+#people li { display: flex; flex: none; border: 1px solid var(--line); border-radius: 8px; }
+#people li[aria-current] { border-color: var(--accent); }
+#people button, #people button[aria-pressed] { border: 0; box-shadow: none; background: none; min-height: 40px; white-space: nowrap; }
+#people .star { padding: 0 4px 0 10px; color: var(--accent); }
+#people .who { padding: 0 12px 0 4px; }

@@ -5,6 +5,7 @@ import { effects } from './effects';
 import { guessStat, infusionRatio, marginal, refineGain, refineRatio } from './power';
 import { CORE_NAMES, corePower, gemSwap, parseCores } from './grid';
 import { GEAR, amount, gearGain, itemLevel, parseItemLevel, readGear } from './polish';
+import { toggleFavorite, visit } from './people';
 import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
 import { applyCandidate, calibrate, candidates, expectedPower, keepPlan, routeTo, scrollOffers, undoLast } from './recommend';
 import { refinePlan, refineRange } from './refine';
@@ -388,5 +389,27 @@ describe('연마', () => {
     const r = readGear([{ type: '무기', grade: '전설', lv: 1760 }, { type: '어깨', grade: '유물', lv: 1775 }, { type: '반지', grade: '전설', lv: 1755 }, { type: '반지', grade: '전설', lv: 1763 }]);
     expect([r[at('무기')], r[at('견갑')], r[at('반지 1')], r[at('반지 2')], r[at('투구')]]).toEqual([{ g: '전설', lv: 1760 }, { g: '유물', lv: 1775 }, { g: '전설', lv: 1755 }, null, null]);
     expect(itemLevel('전설', 5)).toBe(itemLevel('유물', 0));
+  });
+});
+
+describe('연마 추천과 즐겨찾기', () => {
+  const geared = { ...st, h: { ...st.h, gear: GEAR.map(() => ({ g: '전설', lv: 1770 })) } };
+  it('연마가 추천에 들어가고, 적용과 되돌리기가 되고, 끄면 빠진다', () => {
+    const rows = candidates(geared).filter((x) => x.kind === '연마' && x.apply && x.id !== 'polish');
+    expect(rows).toHaveLength(16);
+    const weapon = rows.find((x) => x.name === '무기 연마 4→5단계')!;
+    expect([weapon.cost, weapon.tag]).toEqual([2500, '드롭']);
+    const next = applyCandidate(geared, weapon);
+    expect(next.h.gear[0]!.lv).toBe(1775);
+    expect(candidates(next).some((x) => x.name.startsWith('무기 연마'))).toBe(false);
+    expect(undoLast(next).h.gear[0]!.lv).toBe(1770);
+    expect(candidates({ ...geared, h: { ...geared.h, nopol: true } }).some((x) => x.kind === '연마')).toBe(false);
+  });
+  it('즐겨찾기는 앞에 남고 최근 목록은 다섯 명까지다', () => {
+    let list = toggleFavorite(visit([], '가'), '가');
+    for (const n of '나다라마바사') list = visit(list, n);
+    expect(list.map((x) => x.name).join('')).toBe('가사바마라다');
+    expect(visit(list, '가')).toBe(list);
+    expect(toggleFavorite(list, '가')[0]).toEqual({ name: '가', fav: false });
   });
 });

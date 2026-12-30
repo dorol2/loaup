@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { expectedPower } from '../lib/recommend';
 import { isEdited } from '../lib/state';
 import type { AppModel } from '../useApp';
-import { CharacterSearch, LoadMessage } from './CharacterSearch';
+import { CharacterSearch, LoadMessage, People } from './CharacterSearch';
 import { JobMark, PowerGain, round } from './fields';
 
 export const TABS = [['me', '내 캐릭터'], ['up', '추천'], ['infuse', '마력 주입'], ['refine', '재련'], ['table', '수치표'], ['roster', '원정대']] as const;
@@ -36,6 +36,7 @@ export function Header({ app, tab }: { app: AppModel; tab: Tab }) {
           </p>
         </div>
         {app.canLoad && <CharacterSearch app={app} />}
+        {app.canLoad && <People app={app} />}
         <LoadMessage app={app} detail={tab === 'me'} />
       </div>
       <nav className="tabs" aria-label="화면">

@@ -41,6 +41,13 @@ export function Candidates({ st, input, update }: { st: AppState; input: AppStat
         />
         추정치로 계산한 항목도 보기
       </label>
+      <label className="check">
+        <input
+          type="checkbox" id="usepolish" checked={!input.h.nopol}
+          onChange={(e) => { const nopol = !e.target.checked; update((s) => ({ ...s, h: { ...s.h, nopol } })); }}
+        />
+        <span>연마도 추천에 넣기 <small>같은 부위, 같은 등급의 장비가 있어야 할 수 있음</small></span>
+      </label>
       <table className="candidates">
         <thead><tr><th>할 일</th><th>전투력 증가</th><th>평균 비용 (골드)</th><th>1점당 골드</th><th><span className="sr">적용</span></th></tr></thead>
         <tbody id="all">

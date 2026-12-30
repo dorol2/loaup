@@ -68,8 +68,11 @@ export interface CharacterData {
   grid: RawGrid | null;
 }
 
+/** 캐릭터 응답을 저장하는 이름. CharacterData의 모양이 바뀌면 숫자를 올린다 */
+export const characterCache = (name: string) => 'char7:' + name;
+
 export const fetchCharacter = (key: string, name: string, force: boolean) =>
-  cached<CharacterData>('char7:' + name, CHARACTER_TTL, force, async () => {
+  cached<CharacterData>(characterCache(name), CHARACTER_TTL, force, async () => {
     const base = '/armories/characters/' + encodeURIComponent(name);
     // 각인이나 스킬만 실패하면 나머지는 그대로 보여준다
     const optional = <T,>(p: string) =>

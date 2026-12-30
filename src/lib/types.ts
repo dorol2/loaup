@@ -28,6 +28,7 @@ export interface Character {
   gem: number[];
   cp: number;
   bad: number[]; // 읽지 못한 마력 주입 슬롯 번호
+  gear: (PolishGear | null)[]; // 부위별 등급과 아이템 레벨. 순서는 polish.ts의 GEAR
   sup?: boolean; // 서포터. 스킬 위력·피해가 "지원" 옵션으로 나온다
 }
 
@@ -125,7 +126,7 @@ export interface AppState {
     plan: PlanStep[];
     fx: EffectLine[]; // API에서 읽은 연마, 아크 그리드 효과
     grid: GridCore[]; // API에서 읽은 코어와 젬
-    gear: (PolishGear | null)[]; // 부위별 등급과 아이템 레벨. 순서는 polish.ts의 GEAR
+    nopol?: boolean; // 추천에서 연마를 뺀다
     hide: Tag[]; // 후보에서 숨긴 방식
   };
   mat: Materials;

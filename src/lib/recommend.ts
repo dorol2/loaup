@@ -1,6 +1,7 @@
 import { ENGRAVING_BASE, GEM_GAIN, MAX_PHASE, PHASE_STEP, REFINE_PARTS, SCROLLS, SCROLL_PARTS, SLOTS, scrollKey } from './data';
 import { gold, nf } from './format';
 import { averageLines, bestOfN, infuseCost, infuseUntil, linesValue, maxTriesToNextPhase, phaseMultiplier, triesToNextPhase } from './infusion';
+import { GEAR, MAX_POLISH, gearGain, polishCost, stageOf } from './polish';
 import { infusionRatio, marginal, refineGain, refineRatio } from './power';
 import { boostLabel, refinePlan } from './refine';
 import { characterOf, withCharacter } from './state';
@@ -160,7 +161,16 @@ export function candidates(st: AppState): Candidate[] {
     });
   });
 
-  add({ id: 'polish', kind: '연마', tag: '확률', name: '연마 효과 변환', gain: 0, cost: 0, source: '입력 필요', tip: '고대 장비의 효과를 바꿀 때. 연마 단계는 아래 연마 표에서 계산', apply: (p) => dropOverride(p, 'polish') });
+  if (!h.nopol) h.gear.forEach((now, i) => {
+    if (!now || stageOf(now) >= MAX_POLISH) return;
+    const stage = stageOf(now);
+    add({
+      id: `p${i}-${now.lv}`, kind: '연마', tag: '드롭', name: `${GEAR[i][0]} 연마 ${stage}→${stage + 1}단계`, gain: gearGain(h.gear, i, now.lv, now.lv + 5), cost: polishCost(i, now.g),
+      tip: `연마하지 않은 ${now.g} ${GEAR[i][0].split(' ')[0]} 1개 필요`,
+      apply: (p) => editCharacter(p, (c) => { c.gear[i] = { ...now, lv: now.lv + 5 }; }),
+    });
+  });
+  if (!h.nopol) add({ id: 'polish', kind: '연마', tag: '확률', name: '연마 효과 변환', gain: 0, cost: 0, source: '입력 필요', tip: '고대 장비의 효과를 바꿀 때 드는 평균 비용', apply: (p) => dropOverride(p, 'polish') });
   add({ id: 'grid', kind: '아크 그리드', tag: '드롭', name: '젬 교체', gain: 0, cost: 0, source: '입력 필요', tip: '아래 젬 비교에서 새 젬을 넣으면 계산해서 추가', apply: (p) => dropOverride(p, 'grid') });
   h.my.forEach((x, i) =>
     out.push({

@@ -43,7 +43,7 @@ const sample = (): AppState => ({
 });
 
 export const characterOf = (st: AppState): Character =>
-  clone({ s: st.s, ref: st.h.ref, eng: st.h.eng, gem: st.h.gem, cp: st.h.cp, bad: st.h.bad, sup: st.h.sup });
+  clone({ s: st.s, ref: st.h.ref, eng: st.h.eng, gem: st.h.gem, cp: st.h.cp, bad: st.h.bad, gear: st.h.gear, sup: st.h.sup });
 
 export function withCharacter(st: AppState, c: Character): AppState {
   const { s, ...rest } = clone(c);
@@ -53,7 +53,7 @@ export function withCharacter(st: AppState, c: Character): AppState {
 export const slotKey = (c: Character, i: number) => JSON.stringify([c.s[i][0], c.s[i].slice(2), c.bad.includes(i)]);
 
 /** 위상 경험치를 뺀 비교용 문자열 */
-const fingerprint = (c: Character) => JSON.stringify([c.ref, c.eng, [...c.gem].sort(), c.cp, c.s.map((_, i) => slotKey(c, i))]);
+const fingerprint = (c: Character) => JSON.stringify([c.ref, c.gear, c.eng, [...c.gem].sort(), c.cp, c.s.map((_, i) => slotKey(c, i))]);
 
 export const isEdited = (st: AppState) => !!st.base && fingerprint(characterOf(st)) !== fingerprint(st.base);
 
@@ -89,6 +89,8 @@ export function loadState(): AppState {
   st.mat ??= sample().mat;
   st.sc ??= sample().sc;
   st.base ??= characterOf(st);
+  st.base.gear ??= [...st.h.gear];
+  for (const x of st.h.plan) x.before.c.gear ??= [...st.h.gear];
   // 예전 기본값으로 저장된 스킬 위력 가치와 힘·민첩·지능을 한 번만 지금 기준으로 바꾼다
   if (st.coef !== 3) {
     if (st.e.w0 === 1 || st.e.w0 === 1.21) st.e.w0 = 1.35;

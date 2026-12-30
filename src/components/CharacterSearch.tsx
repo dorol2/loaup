@@ -25,6 +25,22 @@ export function CharacterSearch({ app }: { app: AppModel }) {
   );
 }
 
+/** 즐겨찾기와 최근에 본 캐릭터. 별을 누르면 즐겨찾기에 넣거나 뺀다 */
+export function People({ app }: { app: AppModel }) {
+  const { people, busy, loadedName, state } = app;
+  if (!people.length) return null;
+  return (
+    <ul id="people" aria-label="즐겨찾기와 최근에 본 캐릭터">
+      {people.map((x) => (
+        <li key={x.name} aria-current={(x.name === loadedName && !state.h.demo) || undefined}>
+          <button type="button" className="star" aria-pressed={x.fav} aria-label={`${x.name} 즐겨찾기`} onClick={() => app.toggleFavorite(x.name)}>{x.fav ? '★' : '☆'}</button>
+          <button type="button" className="who" disabled={busy} onClick={() => void app.loadCharacter(x.name)}>{x.name}</button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** 불러오기 결과. 조회 칸 바로 아래에 둔다. detail은 못 읽은 응답 복사까지 보일 때 */
 export function LoadMessage({ app, detail }: { app: AppModel; detail: boolean }) {
   const { message, state } = app;
