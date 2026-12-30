@@ -1,6 +1,6 @@
 import { ENGRAVING_BASE, GEM_GAIN, MAX_PHASE, PHASE_STEP, REFINE_PARTS, SCROLLS, SCROLL_PARTS, SLOTS, scrollKey } from './data';
 import { gold, nf } from './format';
-import { averageLines, bestOfN, infuseCost, infuseUntil, linesValue, phaseMultiplier, triesToNextPhase } from './infusion';
+import { averageLines, bestOfN, infuseCost, infuseUntil, linesValue, maxTriesToNextPhase, phaseMultiplier, triesToNextPhase } from './infusion';
 import { infusionRatio, marginal, refineGain, refineRatio } from './power';
 import { boostLabel, refinePlan } from './refine';
 import { characterOf, withCharacter } from './state';
@@ -94,13 +94,14 @@ export function candidates(st: AppState): Candidate[] {
     const [phase, xp, ...lines] = s;
     const canRise = phase < MAX_PHASE;
     const n = canRise ? Math.round(triesToNextPhase(phase, xp)) : 50;
+    const most = canRise ? maxTriesToNextPhase(phase, xp) : 0;
     const option = bestOfN(e, kind, lines, phase, n);
     const scaled = ((linesValue(e, kind, lines, phase) + option) / phaseMultiplier(phase)) * 0.15;
     add({
       id: `m${i}-${s.join('.')}`, kind: '마력 주입', gainKind: 'infusion', tag: canRise ? '천장' : '확률', source: '확률 기반',
       name: canRise ? `${name} ${phase}→${phase + 1}위상` : `${name} 옵션 다시 뽑기 50번`,
       gain: option + (canRise ? PHASE_STEP[kind] * e.ps! + scaled : 0), cost: n * infuseCost(e, kind),
-      tip: `평균 ${n}번 주입, 더 좋은 옵션만 저장`,
+      tip: `평균 ${n}번 주입${canRise ? `, 천장 ${most}번 ${gold(most * infuseCost(e, kind))}` : ''}, 더 좋은 옵션만 저장`,
       // 옵션은 이만큼 주입했을 때의 평균 결과로 바꿔 둔다. 그대로 두면 다음 단계에서 같은 개선을 또 세게 된다
       apply: canRise
         ? (p) => editCharacter(p, (c) => { c.s[i] = [phase + 1, 0, ...averageLines(e, kind, lines, phase, option)]; })
@@ -124,7 +125,7 @@ export function candidates(st: AppState): Candidate[] {
     const r = refinePlan(i, lv, h.art[i] ?? 0, st.mat);
     add({
       id: `r${i}-${lv}`, kind: '재련', gainKind: refineKind(i), tag: '천장', name: `${name} ${lv}→${lv + 1}단계`, gain: refineGain(h.ref, i), cost: r.cost,
-      tip: `평균 ${r.mean.toFixed(1)}번, ${boostLabel(i, r)}, 장기백 ${gold(r.worst)}`,
+      tip: `평균 ${r.mean.toFixed(1)}번, ${boostLabel(i, r)}, 천장(장기백) ${gold(r.worst)}`,
       apply: (p) => {
         const next = editCharacter(p, (c) => { c.ref[i] = lv + 1; });
         return {

@@ -1,5 +1,6 @@
 import { JOB_EMBLEM } from '../lib/data';
 import { nf } from '../lib/format';
+import type { Tag } from '../lib/types';
 import { useState, type InputHTMLAttributes, type ReactNode } from 'react';
 
 type NumberProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & {
@@ -66,8 +67,9 @@ export function JobMark({ job }: { job: string }) {
   );
 }
 
-/** 확정, 천장, 확률, 드롭 표시 */
-export const TagMark = ({ tag }: { tag: string }) => <span className="tag" data-t={tag}>{tag}</span>;
+/** 방식의 화면 이름. 비용이 천장 값으로 읽히지 않도록 평균이라고 함께 적는다 */
+export const TAG_LABEL: Record<Tag, string> = { 확정: '확정', 천장: '평균 (천장 있음)', 확률: '평균 (천장 없음)', 드롭: '드롭' };
+export const TagMark = ({ tag }: { tag: Tag }) => <span className="tag" data-t={tag}>{TAG_LABEL[tag]}</span>;
 
 export function Section({ title, note, tint, children }: { title: string; note?: ReactNode; tint?: boolean; children: ReactNode }) {
   return (

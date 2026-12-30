@@ -76,6 +76,9 @@ export const linesValue = (env: Env, kind: SlotKind, lines: number[], phase: num
 export const infuseCost = (env: Env, kind: SlotKind, reforges = 0) =>
   INFUSE_GOLD[kind] + (CORES_PER_INFUSE * (kind === 'a' ? env.pa : env.pb)) / env.bundle + reforges * env.pc;
 
+/** 운이 가장 나빠도 다음 위상에 오르는 주입 횟수 */
+export const maxTriesToNextPhase = (phase: number, xp = 0) => Math.max(1, Math.ceil((phaseNeed(phase) - xp) / phaseRates(phase)[1]));
+
 /** 다음 위상까지의 평균 주입 횟수 */
 export function triesToNextPhase(phase: number, xp = 0, reforges = 0): number {
   const [p, gain, p2, gain2] = phaseRates(phase);

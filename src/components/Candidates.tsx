@@ -3,12 +3,12 @@ import { gold, points, toPoints } from '../lib/format';
 import { TAGS, applyById, candidates, isReady, type Candidate } from '../lib/recommend';
 import type { AppState, Tag } from '../lib/types';
 import type { Update } from '../useApp';
-import { NumberField, Section, Select, TagMark } from './fields';
+import { TAG_LABEL, NumberField, Section, Select, TagMark } from './fields';
 
 const KINDS = ['아크 그리드', '연마', '보석', '각인', '재련'].map((x) => [x, x] as const);
 
 const TAG_HELP: Record<Tag, string> = {
-  확정: '사면 오름', 천장: '최대 횟수 있음', 확률: '횟수 제한 없음', 드롭: '획득 운',
+  확정: '사면 오름', 천장: '운이 나빠도 최대 횟수가 있음', 확률: '횟수 제한 없음', 드롭: '획득 운',
 };
 
 export function Candidates({ st, input, update }: { st: AppState; input: AppState; update: Update }) {
@@ -30,7 +30,7 @@ export function Candidates({ st, input, update }: { st: AppState; input: AppStat
               type="checkbox" checked={!input.h.hide.includes(t)}
               onChange={() => update((s) => ({ ...s, h: { ...s.h, hide: s.h.hide.includes(t) ? s.h.hide.filter((x) => x !== t) : [...s.h.hide, t] } }))}
             />
-            <span>{t} <small>{TAG_HELP[t]}</small></span>
+            <span>{TAG_LABEL[t]} <small>{TAG_HELP[t]}</small></span>
           </label>
         ))}
       </div>
@@ -42,7 +42,7 @@ export function Candidates({ st, input, update }: { st: AppState; input: AppStat
         추정치로 계산한 항목도 보기
       </label>
       <table className="candidates">
-        <thead><tr><th>할 일</th><th>전투력 증가</th><th>비용 (골드)</th><th>1점당 골드</th><th><span className="sr">적용</span></th></tr></thead>
+        <thead><tr><th>할 일</th><th>전투력 증가</th><th>평균 비용 (골드)</th><th>1점당 골드</th><th><span className="sr">적용</span></th></tr></thead>
         <tbody id="all">
           {rows.map((x) => (
             <tr key={x.id}>
@@ -100,7 +100,7 @@ function CustomForm({ update }: { update: Update }) {
         }}
       >
         <label>종류<Select value={kind} options={KINDS} onPick={setKind} /></label>
-        <label>방식<Select value={tag} options={TAGS.map((t) => [t, t] as const)} onPick={(v) => setTag(v as Tag)} /></label>
+        <label>방식<Select value={tag} options={TAGS.map((t) => [t, TAG_LABEL[t]] as const)} onPick={(v) => setTag(v as Tag)} /></label>
         <label>이름<input id="my-n" name="n" maxLength={30} required /></label>
         <label>전투력 증가<input id="my-p" name="p" type="number" min="0" step="any" inputMode="decimal" required /></label>
         <label>비용 (골드)<input id="my-c" name="c" type="number" min="1" inputMode="numeric" required /></label>
