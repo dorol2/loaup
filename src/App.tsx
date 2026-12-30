@@ -5,6 +5,7 @@ import { Calibration } from './components/Calibration';
 import { Candidates } from './components/Candidates';
 import { CharacterStatus } from './components/CharacterStatus';
 import { EffectSummary } from './components/EffectSummary';
+import { GemCompare } from './components/GemCompare';
 import { GoalTable } from './components/GoalTable';
 import { Header, TABS, type Tab } from './components/Header';
 import { InfusionDetail } from './components/InfusionDetail';
@@ -56,6 +57,7 @@ export function App() {
         <main>
           <Plan st={app.state} update={update} />
           <Candidates st={st} input={app.state} update={update} />
+          <GemCompare st={st} update={update} />
           <RoutePlan st={st} update={update} />
           <Calibration st={st} update={update} />
         </main>

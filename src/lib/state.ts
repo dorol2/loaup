@@ -22,6 +22,7 @@ const demoCharacter = (): AppState['h'] => ({
   plan: [],
   hide: [],
   fx: [],
+  grid: [],
 });
 
 const sample = (): AppState => ({

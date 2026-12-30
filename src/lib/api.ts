@@ -1,4 +1,5 @@
 import { REFINE_PARTS, SCROLL_PARTS, SLOTS, scrollKey } from './data';
+import { parseCores, type RawGrid } from './grid';
 import { parseBaseAttack, parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
 import { guessStat, isGuessedStat } from './power';
 import { characterOf } from './state';
@@ -63,10 +64,11 @@ export interface CharacterData {
   combatPower: number;
   baseAttack: number | null;
   effects: EffectLine[];
+  grid: RawGrid | null;
 }
 
 export const fetchCharacter = (key: string, name: string, force: boolean) =>
-  cached<CharacterData>('char5:' + name, CHARACTER_TTL, force, async () => {
+  cached<CharacterData>('char6:' + name, CHARACTER_TTL, force, async () => {
     const base = '/armories/characters/' + encodeURIComponent(name);
     // 각인이나 스킬만 실패하면 나머지는 그대로 보여준다
     const optional = <T,>(p: string) =>
@@ -79,7 +81,7 @@ export const fetchCharacter = (key: string, name: string, force: boolean) =>
       call<RawProfile | null>(key, base + '/profiles'),
       optional<RawEngravings>('/engravings'),
       optional<unknown>('/combat-skills'),
-      optional<Parameters<typeof parseGrid>[0]>('/arkgrid'),
+      optional<RawGrid>('/arkgrid'),
     ]);
     if (!eq && !profile) throw new Error('캐릭터를 찾지 못했습니다. 이름을 확인하세요.');
     return {
@@ -90,6 +92,7 @@ export const fetchCharacter = (key: string, name: string, force: boolean) =>
       engravings: (eng?.Effects ?? []).map((x) => [String(x.Name ?? '').replace(/\s*Lv\..*$/, ''), x.Level, x.EnhanceLevel]),
       gems: parseGems(skills),
       effects: [...(eq ?? []).flatMap((x) => parsePolish(x.Tooltip)), ...parseGrid(grid)],
+      grid,
       combatPower: toNumber(profile?.CombatPower),
       baseAttack: parseBaseAttack((profile?.Stats ?? []).filter((x) => /공격력|attack/i.test(x.Type))),
     };
@@ -160,6 +163,13 @@ export function applyCharacter(st: AppState, d: CharacterData, sameCharacter: bo
   });
 
   h.sup = sup;
+
+  h.grid = parseCores(d.grid, sup);
+  const slots = d.grid?.Slots ?? [];
+  if (slots.length && !h.grid.some((x) => x.gems.some(Boolean))) {
+    missing.push('아크 그리드 젬(추천 탭의 젬 비교에서 입력)');
+    unread.push({ type: '아크 그리드', sample: slots[0] });
+  }
 
   h.ref = REFINE_PARTS.map((name, i) => {
     const item = d.equipment.find((x) => x.type === name || (name === '견갑' && /어깨/.test(x.type)));

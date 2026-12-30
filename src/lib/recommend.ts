@@ -161,7 +161,7 @@ export function candidates(st: AppState): Candidate[] {
   });
 
   add({ id: 'polish', kind: '연마', tag: '확률', name: '연마 효과 변환', gain: 0, cost: 0, source: '입력 필요', tip: '원하는 효과까지 드는 평균 비용', apply: (p) => dropOverride(p, 'polish') });
-  add({ id: 'grid', kind: '아크 그리드', tag: '드롭', name: '젬 교체', gain: 0, cost: 0, source: '입력 필요', tip: '바꿀 젬의 전투력 증가와 비용', apply: (p) => dropOverride(p, 'grid') });
+  add({ id: 'grid', kind: '아크 그리드', tag: '드롭', name: '젬 교체', gain: 0, cost: 0, source: '입력 필요', tip: '아래 젬 비교에서 새 젬을 넣으면 계산해서 추가', apply: (p) => dropOverride(p, 'grid') });
   h.my.forEach((x, i) =>
     out.push({
       id: `my${i}`, custom: i, kind: x.k, name: x.n, gain: (x.p / h.cp) * 100, cost: x.c, tag: x.t ?? '확정', source: '직접 입력', tip: `전투력 +${nf.format(x.p)}`,

@@ -1,4 +1,5 @@
 // 오픈 API 응답 해석. 마력 주입과 보석은 공식 문서에 세부 형식이 없어 여러 모양을 받아들인다
+import type { RawGrid } from './grid';
 import { OPTION_BASE, SUPPORT_BASE } from './data';
 import { phaseMultiplier } from './infusion';
 import type { EffectLine, RosterMember, SlotKind } from './types';
@@ -93,7 +94,7 @@ export function parsePolish(tooltip: unknown): EffectLine[] {
 }
 
 /** 아크 그리드 젬 효과 합계 */
-export const parseGrid = (raw: { Effects?: { Name?: string; Tooltip?: string }[] | null } | null): EffectLine[] =>
+export const parseGrid = (raw: Pick<RawGrid, 'Effects'> | null): EffectLine[] =>
   (raw?.Effects ?? []).flatMap((x) => {
     const m = stripTags(x.Tooltip ?? '').match(/([\d,]+(?:\.\d+)?)\s*%/);
     return x.Name && m ? [{ src: '아크 그리드' as const, name: effectName(x.Name), value: +m[1].replace(/,/g, ''), pct: true }] : [];

@@ -76,6 +76,10 @@ h1 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.15; overflow-wrap: anyw
 #msg p { overflow-wrap: anywhere; }
 #msg button { margin-top: 8px; }
 #msg .error, .unread { color: var(--warn); }
+fieldset.gemset { border: 1px solid var(--line); border-radius: 8px; padding: 4px 14px 14px; margin: 14px 0 0; min-width: 0; }
+#gemcore { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.gemset .grid { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); margin-top: 4px; }
+.gemset legend { padding: 0 6px; font-weight: 700; }
 summary { cursor: pointer; min-height: 44px; padding-top: 10px; }
 
 .bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 18px; padding: 10px 0; background: var(--tint); z-index: 2; }
@@ -143,7 +147,7 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 .key { margin-top: 10px; }
 .key i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 5px; background: var(--accent); }
 .key i + i { margin-left: 14px; background: var(--accent-light); }
-#verdict { font-size: 22px; font-weight: 700; margin-top: 20px; color: var(--accent); }
+#verdict, #gemverdict { font-size: 22px; font-weight: 700; margin-top: 20px; color: var(--accent); }
 
 @media (max-width: 760px) {
   .cells { grid-template-columns: repeat(4, minmax(0, 1fr)); }

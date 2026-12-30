@@ -77,6 +77,12 @@ export interface EffectLine {
   pct: boolean;
 }
 
+/** 아크 그리드 젬. t: 종류 번호, w: 필요 의지력, p: 포인트, lv: 두 효과의 레벨 */
+export interface GridGem { t: number; w: number; p: number; lv: [number, number] }
+
+/** 아크 그리드 코어. k: 코어 번호, g: 등급, p: 포인트, w: 코어 의지력. 못 읽은 젬은 null */
+export interface GridCore { k: number; g: string; p: number; w: number; gems: (GridGem | null)[] }
+
 export interface Market {
   gem: Record<number, number>;
   book: Record<string, number>;
@@ -115,6 +121,7 @@ export interface AppState {
     cal: Partial<Record<GainKind, number>>;
     plan: PlanStep[];
     fx: EffectLine[]; // API에서 읽은 연마, 아크 그리드 효과
+    grid: GridCore[]; // API에서 읽은 코어와 젬
     hide: Tag[]; // 후보에서 숨긴 방식
   };
   mat: Materials;
