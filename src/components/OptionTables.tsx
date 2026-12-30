@@ -1,22 +1,23 @@
 import { useState } from 'react';
-import { OPTION_BASE, PHASES, POLISH, type PolishKey } from '../lib/data';
+import { PHASES, POLISH, optionName, shownBase, type PolishKey } from '../lib/data';
 import { nf, points } from '../lib/format';
 import { lineValue, phaseMultiplier } from '../lib/infusion';
 import type { Env, SlotKind } from '../lib/types';
 import { Section, Select } from './fields';
 
-const ROWS = ['스킬 위력', '스킬 피해', '기본 공격력', '힘·민첩·지능'];
 const PARTS: [PolishKey, string][] = [
   ['w12', '무기·완갑·성물·인장 1·2·4번째'], ['w35', '무기·완갑·성물·인장 3·5번째'],
   ['a12', '방어구·장신구 1·2·4번째'], ['a35', '방어구·장신구 3·5번째'],
 ];
+/** 게임처럼 소수 둘째 자리(%가 아니면 정수) 아래를 버린다 */
+const shown = (n: number, pct: boolean) => (pct ? nf.format(Math.floor(n * 100 + 1e-6) / 100) + '%' : nf.format(Math.floor(n + 1e-6)));
 const short = (n: number) => nf.format(+n.toFixed(2));
 
 const Value = ({ cp, power, raw }: { cp: number; power: number; raw: string }) => (
   <td><b>+{points(cp, power)}</b><br /><span className="note">{raw}</span></td>
 );
 
-export function OptionTables({ env, cp }: { env: Env; cp: number }) {
+export function OptionTables({ env, cp, sup }: { env: Env; cp: number; sup?: boolean }) {
   const [kind, setKind] = useState<SlotKind>('b');
   const [phase, setPhase] = useState(11);
   const [part, setPart] = useState<PolishKey>('w12');
@@ -35,11 +36,11 @@ export function OptionTables({ env, cp }: { env: Env; cp: number }) {
         <table>
           <thead><tr><th>옵션</th><th>최하급</th><th>하급</th><th>중급</th><th>상급</th><th>최상급</th></tr></thead>
           <tbody id="ti">
-            {ROWS.map((name, k) => (
-              <tr key={name}>
-                <td className="name">{name}</td>
+            {[0, 1, 2, 3].map((k) => (
+              <tr key={k}>
+                <td className="name">{k === 3 ? '힘·민첩·지능' : optionName(k, sup)}</td>
                 {[0, 1, 2, 3, 4].map((g) => (
-                  <Value key={g} cp={cp} power={lineValue(env, kind, k * 5 + g, phase)} raw={short(OPTION_BASE[kind][k][g] * phaseMultiplier(phase)) + (k < 2 ? '%' : '')} />
+                  <Value key={g} cp={cp} power={lineValue(env, kind, k * 5 + g, phase)} raw={shown(shownBase(kind, k, sup)[g] * phaseMultiplier(phase), k < 2)} />
                 ))}
               </tr>
             ))}

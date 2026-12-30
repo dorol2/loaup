@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import { GRADE_NAMES, OPTION_NAMES, SLOTS } from '../lib/data';
+import { GRADE_NAMES, SLOTS, optionName } from '../lib/data';
 import { gold, points, times, toPoints } from '../lib/format';
 import { SCROLL_SLOTS, bestScroll, directCost, scrollOffers } from '../lib/recommend';
 import type { AppState } from '../lib/types';
 import type { Update } from '../useApp';
 import { NumberField, Section, Select } from './fields';
 
-const lineName = (id: number) => (id >= 20 ? '방어력' : `${OPTION_NAMES[Math.floor(id / 5)]} ${GRADE_NAMES[id % 5]}`);
+const lineName = (id: number, sup?: boolean) => (id >= 20 ? '방어력' : `${optionName(Math.floor(id / 5), sup)} ${GRADE_NAMES[id % 5]}`);
 
 export function ScrollCompare({ st, input, update }: { st: AppState; input: AppState; update: Update }) {
   const [picked, setPicked] = useState<number | null>(null);
@@ -47,7 +47,7 @@ export function ScrollCompare({ st, input, update }: { st: AppState; input: AppS
             <tbody id="scrolls">
               {rows.map((x) => (
                 <tr key={x.grade}>
-                  <td className="name"><b>{x.grade}등급</b> {x.phase}위상<br /><small>{x.lines.map(lineName).join(', ')}</small></td>
+                  <td className="name"><b>{x.grade}등급</b> {x.phase}위상<br /><small>{x.lines.map((id) => lineName(id, st.h.sup)).join(', ')}</small></td>
                   <td>{x.gain > 0 ? '+' : ''}{points(cp, x.gain)}</td>
                   <td>{x.cost ? gold(x.cost) : '시세 없음'}</td>
                   <td>{isFinite(x.rate) ? (x.grade === best?.grade ? <b>{gold(x.cost / toPoints(cp, x.gain))}</b> : gold(x.cost / toPoints(cp, x.gain))) : '–'}</td>

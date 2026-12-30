@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { goalTable, infuseUntil, lineValue, triesToNextPhase } from './infusion';
-import { ENGRAVING_BASE, GEM_GAIN, GRADE_PROB, KIND_PROB, PHASE_STEP, phaseNeed, phaseRates } from './data';
+import { ENGRAVING_BASE, GEM_GAIN, GRADE_PROB, KIND_PROB, OPTION_NAMES, PHASE_STEP, SUPPORT_BASE, phaseNeed, phaseRates } from './data';
 import { effects } from './effects';
 import { guessStat, infusionRatio, marginal, refineGain, refineRatio } from './power';
 import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
@@ -28,6 +28,20 @@ describe('마력 주입 계산', () => {
 describe('API 응답 해석', () => {
   it('위상과 옵션 3줄을 읽고 위상 기본 효과는 건너뛴다', () => {
     expect(parseInfusion(tip('11위상', '기본 공격력 +0.78%', '스킬 위력 +0.92%', '스킬 피해 [최상] +1.25%', '물리 방어력 +500'), 'a')).toEqual({ phase: 11, lines: [3, 9, 20] });
+  });
+  // 2026-12-30 바드의 실제 장비에 표시된 수치와 로펙이 보여 준 등급
+  it.each([
+    ['a', 5, [0.27, 0.08], [0.04], [4, 1, 5]], ['a', 1, [], [0.12, 0.05, 0.04], [8, 7, 6]], ['a', 3, [0.15, 0.06], [0.03], [3, 1, 5]],
+    ['b', 7, [0.95, 0.34, 0.2], [], [4, 2, 0]], ['a', 11, [0.1, 0.15], [0.3], [0, 2, 8]], ['a', 11, [0.42], [0.1, 0.12], [4, 6, 7]],
+  ] as const)('서포터의 지원 옵션 등급을 읽는다 (%s, %i위상)', (kind, phase, power, damage, lines) => {
+    const text = tip(`${phase}위상`, ...power.map((v) => `스킬 위력 지원 +${v.toFixed(2)}%`), ...damage.map((v) => `스킬 피해 지원 +${v.toFixed(2)}%`));
+    expect(parseInfusion(text, kind)).toEqual({ phase, lines, sup: true });
+  });
+  it('서포터의 모든 위상과 등급이 서로 헷갈리지 않는다', () => {
+    for (const kind of ['a', 'b'] as const) for (const k of [0, 1]) for (let p = 1; p < 12; p++) for (let g = 0; g < 5; g++) {
+      const v = (Math.floor(SUPPORT_BASE[kind][k][g] * (1 + 0.15 * (p - 1)) * 100 + 1e-6) / 100).toFixed(2);
+      expect(parseInfusion(tip(`${p}위상`, `${OPTION_NAMES[k]} 지원 +${v}%`, '물리 방어력 +290', '최대 마나 +12'), kind)?.lines[0]).toBe(k * 5 + g);
+    }
   });
   it('줄 수가 모자라면 못 읽음으로 처리한다', () => {
     expect(parseInfusion(tip('3위상', '알 수 없음 +3'), 'b')).toBeNull();
@@ -219,6 +233,16 @@ describe('로펙 시뮬레이터와 비교', () => {
     const grade = (s: number[][], g: number) => s.map((l) => [l[0], l[1], ...l.slice(2).map((id) => (id === 20 ? 20 : Math.floor(id / 5) * 5 + g))]);
     for (const [s, lopec] of [[phase(x.c.s, 11), 7024.09], [grade(x.c.s, 4), 6893.7], [grade(x.c.s, 0), 5726.06], [grade(phase(x.c.s, 11), 4), 8446.42]] as const)
       expect(Math.abs((x.predict(s) - 6214.63) / (lopec - 6214.63) - 1)).toBeLessThan(0.02);
+  });
+  // 바드(전투력 6,007.57)의 목걸이를 11위상으로 올리고 셋째 줄을 바꾼 값. 식을 만들 때 쓰지 않은 캐릭터다
+  it('서포터도 같은 식으로 맞는다', () => {
+    const x = make(6007.57, 570116, [[1, 0, 20, 9, 7], [7, 0, 4, 2, 0], acc, ear, ear, ring, ring, [3, 0, 3, 10, 15]]);
+    x.c.sup = true;
+    for (const [id, lopec] of [[5, 6075.97], [6, 6079.61], [7, 6083.77], [8, 6113.39], [9, 6130.54], [0, 6084.81], [2, 6096.76], [4, 6152.89], [14, 6111.31], [19, 6090.85], [20, 6065.57]])
+      expect(Math.abs(x.predict(x.c.s.map((s, i) => (i === 2 ? [11, 0, 4, 1, id] : s))) - lopec)).toBeLessThan(4);
+    const shown = effects(x.c, []).rows;
+    expect(shown.find((r) => r.name === '스킬 위력 지원')!.total).toBeCloseTo(2.41, 2);
+    expect(shown.find((r) => r.name === '스킬 피해 지원')!.total).toBeCloseTo(1.16, 2);
   });
   const tea = { cp: 12004.22, ref: [25, 25, 21, 21, 21, 21, 21, 21] };
   const green = { cp: 7604.2, ref: [20, 23, 19, 19, 19, 19, 19, 9] };

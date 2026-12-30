@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { GRADE_NAMES, OPTION_NAMES, PHASES, REFINE_PARTS, SLOTS } from '../lib/data';
+import { GRADE_NAMES, OPTION_NAMES, PHASES, REFINE_PARTS, SLOTS, optionName } from '../lib/data';
 import { expectedPower } from '../lib/recommend';
 import { characterOf, isEdited, resetCharacter, slotKey, withCharacter } from '../lib/state';
 import type { Character } from '../lib/types';
@@ -16,12 +16,12 @@ function Cell({ label, edited, children }: { label: string; edited?: boolean; ch
   return <div className={edited ? 'cell edited' : 'cell'}>{label}{children}</div>;
 }
 /** 옵션 종류와 등급을 따로 고르는 한 줄. 종류를 바꿔도 등급은 남는다 */
-function OptionLine({ id, label, value, onPick }: { id: string; label: string; value: number; onPick: (v: number) => void }) {
+function OptionLine({ id, label, value, sup, onPick }: { id: string; label: string; value: number; sup?: boolean; onPick: (v: number) => void }) {
   const kind = Math.floor(value / 5);
   const grade = value % 5;
   return (
     <div className="line">
-      <Select id={id} aria-label={`${label} 옵션`} value={kind} options={OPTION_NAMES.map((x, k) => [k, x] as const)} onPick={(k) => onPick(+k * 5 + grade)} />
+      <Select id={id} aria-label={`${label} 옵션`} value={kind} options={OPTION_NAMES.map((_, k) => [k, optionName(k, sup)] as const)} onPick={(k) => onPick(+k * 5 + grade)} />
       {kind < 4 && (
         <Select id={`${id}-g`} aria-label={`${label} 등급`} value={grade} options={[4, 3, 2, 1, 0].map((g) => [g, GRADE_NAMES[g]] as const)} onPick={(g) => onPick(kind * 5 + +g)} />
       )}
@@ -125,7 +125,7 @@ export function CharacterStatus({ app, children }: { app: AppModel; children: Re
                     />
                     {[2, 3, 4].map((k) => (
                       <OptionLine
-                        key={k} id={`d-l-${i}-${k}`} label={`${name} ${k - 1}번째 줄`} value={s[k]}
+                        key={k} id={`d-l-${i}-${k}`} label={`${name} ${k - 1}번째 줄`} value={s[k]} sup={c.sup}
                         onPick={(v) => patch({ s: replace(c.s, i, replace(s, k, v)) })}
                       />
                     ))}
@@ -134,7 +134,7 @@ export function CharacterStatus({ app, children }: { app: AppModel; children: Re
                   <>
                     <b>{s[0]}위상</b>
                     {s.slice(2).map((id, k) => (
-                      <i key={k}>{id > 19 ? '그 외' : `${OPTION_NAMES[Math.floor(id / 5)]} ${GRADE_NAMES[id % 5]}`}</i>
+                      <i key={k}>{id > 19 ? '그 외' : `${optionName(Math.floor(id / 5), c.sup)} ${GRADE_NAMES[id % 5]}`}</i>
                     ))}
                   </>
                 )}

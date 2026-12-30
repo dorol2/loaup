@@ -77,7 +77,7 @@ export function App() {
       {tab === 'roster' && <main><Roster app={app} /></main>}
       {tab === 'table' && (
         <main>
-          <OptionTables env={marginal(st)} cp={st.h.cp} />
+          <OptionTables env={marginal(st)} cp={st.h.cp} sup={st.h.sup} />
           <Notes />
         </main>
       )}

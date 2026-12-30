@@ -1,5 +1,5 @@
 // 오픈 API 응답 해석. 마력 주입과 보석은 공식 문서에 세부 형식이 없어 여러 모양을 받아들인다
-import { OPTION_BASE } from './data';
+import { OPTION_BASE, SUPPORT_BASE } from './data';
 import { phaseMultiplier } from './infusion';
 import type { EffectLine, RosterMember, SlotKind } from './types';
 
@@ -21,24 +21,31 @@ function sections(tooltip: unknown): string[] {
 }
 
 /** 등급 글자가 있으면 그대로, 없으면 위상별 수치표에서 가장 가까운 등급. 못 찾으면 -1 */
-function gradeOf(line: string, kind: SlotKind, option: number, value: number, phase: number): number {
+function gradeOf(line: string, kind: SlotKind, option: number, value: number, phase: number, support: boolean): number {
   const m = line.match(/최상|최하|상급|중급|하급|[[(](상|중|하)[\])]/);
   if (m) {
     if (m[0] === '최상') return 4;
     if (m[0] === '최하') return 0;
     return { 상: 3, 중: 2, 하: 1 }[(m[1] ?? m[0][0]) as '상' | '중' | '하'];
   }
+  if (support) {
+    // 수치가 작아 등급 사이가 0.01%까지 좁다. 게임처럼 소수 둘째 자리 아래를 버린 값끼리 비교한다
+    const off = SUPPORT_BASE[kind][option].map((b) => Math.abs(Math.floor(b * phaseMultiplier(phase) * 100 + 1e-6) - Math.round(value * 100)));
+    const near = off.indexOf(Math.min(...off));
+    return off[near] <= 1 ? near : -1;
+  }
   const diff = OPTION_BASE[kind][option].map((b) => Math.abs(b * phaseMultiplier(phase) - value) / (b * phaseMultiplier(phase)));
   const best = diff.indexOf(Math.min(...diff));
   return diff[best] < 0.12 ? best : -1;
 }
 
-export function parseInfusion(tooltip: unknown, kind: SlotKind): { phase: number; lines: number[] } | null {
+export function parseInfusion(tooltip: unknown, kind: SlotKind): { phase: number; lines: number[]; sup?: boolean } | null {
   const text = sections(tooltip).filter((x) => /마력\s*(주입|효과)|위상/.test(x)).join('\n');
   const pm = text.match(/(\d+)\s*(?:단계\s*)?위상|위상\s*(?:단계)?\s*[:：]?\s*(?:Lv\.?\s*)?(\d+)/);
   const phase = pm ? +(pm[1] ?? pm[2]) : 0;
   if (phase < 1 || phase > 11) return null;
   const lines: number[] = [];
+  let sup: boolean | undefined;
   for (const line of text.split('\n')) {
     const m = line.match(
       /(스킬\s*위력|스킬\s*피해|기본\s*공격력|힘|민첩|지능|최대\s*마나|물리\s*방어력|마법\s*방어력)[^\d+]*\+?\s*([\d,]+(?:\.\d+)?)\s*(%?)/,
@@ -51,11 +58,13 @@ export function parseInfusion(tooltip: unknown, kind: SlotKind): { phase: number
       lines.push(20);
       continue;
     }
-    const grade = gradeOf(line, kind, option, +m[2].replace(/,/g, ''), phase);
+    const support = option < 2 && /(위력|피해)\s*지원/.test(line);
+    if (support) sup = true;
+    const grade = gradeOf(line, kind, option, +m[2].replace(/,/g, ''), phase, support);
     if (grade < 0) return null;
     lines.push(option * 5 + grade);
   }
-  return lines.length === 3 ? { phase, lines } : null;
+  return lines.length === 3 ? { phase, lines, sup } : null;
 }
 
 const EFFECT = /^[^가-힣]*([가-힣][가-힣\s/·]*?)\s*\+?\s*([\d,]+(?:\.\d+)?)\s*(%?)/;

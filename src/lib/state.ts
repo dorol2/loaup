@@ -41,7 +41,7 @@ const sample = (): AppState => ({
 });
 
 export const characterOf = (st: AppState): Character =>
-  clone({ s: st.s, ref: st.h.ref, eng: st.h.eng, gem: st.h.gem, cp: st.h.cp, bad: st.h.bad });
+  clone({ s: st.s, ref: st.h.ref, eng: st.h.eng, gem: st.h.gem, cp: st.h.cp, bad: st.h.bad, sup: st.h.sup });
 
 export function withCharacter(st: AppState, c: Character): AppState {
   const { s, ...rest } = clone(c);

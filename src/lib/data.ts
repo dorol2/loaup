@@ -24,6 +24,19 @@ export const OPTION_BASE: Record<SlotKind, number[][]> = {
   ],
 };
 
+/**
+ * 서포터의 스킬 위력 지원·스킬 피해 지원에 표시되는 1위상 수치. 표시만 딜러의 1/3이고 전투력에는 같은 등급의 딜러 옵션만큼
+ * 들어간다. 2026-12-30 로펙에서 바드로 확인했고, 보구의 하급과 상급은 장신구와의 비율로 채웠다
+ */
+export const SUPPORT_BASE: Record<SlotKind, number[][]> = {
+  b: [[0.11, 0.15, 0.18, 0.37, 0.5], [0.08, 0.11, 0.14, 0.37, 0.5]],
+  a: [[0.04, 0.05, 0.06, 0.12, 0.17], [0.03, 0.04, 0.05, 0.12, 0.17]],
+};
+/** 화면에 적는 1위상 수치 */
+export const shownBase = (kind: SlotKind, option: number, support?: boolean) =>
+  (support && SUPPORT_BASE[kind][option]) || OPTION_BASE[kind][option];
+export const optionName = (option: number, support?: boolean) => OPTION_NAMES[option] + (support && option < 2 ? ' 지원' : '');
+
 /** 위상 1단계당 기본 공격력 증가(%) */
 export const PHASE_STEP: Record<SlotKind, number> = { b: 0.233, a: 0.078 };
 export const INFUSE_GOLD: Record<SlotKind, number> = { b: 3000, a: 1000 };

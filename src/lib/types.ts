@@ -28,6 +28,7 @@ export interface Character {
   gem: number[];
   cp: number;
   bad: number[]; // 읽지 못한 마력 주입 슬롯 번호
+  sup?: boolean; // 서포터. 스킬 위력·피해가 "지원" 옵션으로 나온다
 }
 
 /** 원정대 캐릭터 */

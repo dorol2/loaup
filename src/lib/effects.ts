@@ -1,4 +1,4 @@
-import { GEM_ATTACK, OPTION_BASE, PHASE_STEP, SLOTS } from './data';
+import { GEM_ATTACK, PHASE_STEP, SLOTS, shownBase } from './data';
 import { phaseMultiplier } from './infusion';
 import type { Character, EffectLine } from './types';
 
@@ -9,7 +9,7 @@ export interface EffectRow { name: string; pct: boolean; total: number; by: Part
 
 const NAMES: [string, boolean][] = [['스킬 위력', true], ['스킬 피해', true], ['기본 공격력', false], ['힘·민첩·지능', false]];
 /** 전투력과 관계가 큰 효과를 위에 둔다 */
-const ORDER = ['기본 공격력%', '기본 공격력', '무기 공격력%', '공격력%', '힘·민첩·지능', '스킬 위력%', '스킬 피해%', '추가 피해%', '보스 피해%', '극대화', '숙련도'];
+const ORDER = ['기본 공격력%', '기본 공격력', '무기 공격력%', '공격력%', '힘·민첩·지능', '스킬 위력%', '스킬 피해%', '스킬 위력 지원%', '스킬 피해 지원%', '추가 피해%', '보스 피해%', '극대화', '숙련도'];
 /** 게임은 옵션마다 소수 둘째 자리 아래를 버리고 표시한다 */
 const floor = (v: number, pct: boolean) => (pct ? Math.floor(v * 100 + 1e-6) / 100 : Math.floor(v + 1e-6));
 
@@ -32,7 +32,7 @@ export function effects(c: Character, lines: EffectLine[]): { rows: EffectRow[];
       if (id > 19) continue;
       const k = Math.floor(id / 5);
       const [name, pct] = NAMES[k];
-      add('마력 주입', name, pct, floor(OPTION_BASE[kind][k][id % 5] * phaseMultiplier(phase), pct));
+      add('마력 주입', c.sup && k < 2 ? `${name} 지원` : name, pct, floor(shownBase(kind, k, c.sup)[id % 5] * phaseMultiplier(phase), pct));
     }
   });
   c.gem.forEach((lv) => add('보석', '기본 공격력', true, GEM_ATTACK[lv] ?? 0));

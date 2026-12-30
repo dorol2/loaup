@@ -24,7 +24,7 @@ export const guessStat = (atk: number) => Math.round(4.64 * plainAttack(atk));
 export const isGuessedStat = (e: Env) => e.stat === DEFAULT_STAT || e.stat === guessStat(e.atk);
 
 function totals(e: Env, c: Character, bad: number[]) {
-  const { rows } = effects({ ...c, bad, gem: [] }, []);
+  const { rows } = effects({ ...c, bad, gem: [], sup: false }, []); // 서포터도 전투력에는 딜러 수치로 들어간다
   const of = (name: string, pct: boolean) => rows.find((x) => x.name === name && x.pct === pct)?.total ?? 0;
   return {
     damage: DAMAGE_BASE + (e.w0 * of('스킬 위력', true) + e.w1 * of('스킬 피해', true)) / 100,

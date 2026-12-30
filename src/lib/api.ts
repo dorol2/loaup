@@ -143,6 +143,7 @@ export function applyCharacter(st: AppState, d: CharacterData, sameCharacter: bo
   const valid = (v: number | undefined, max: number): v is number => Number.isInteger(v) && v! >= 0 && v! <= max;
 
   const seen: Record<string, number> = {};
+  let sup = keep ? st.h.sup : undefined;
   const s = SLOTS.map(([label, kind], i) => {
     const type = label.split(' ')[0];
     const nth = (seen[type] = (seen[type] ?? 0) + 1);
@@ -154,8 +155,11 @@ export function applyCharacter(st: AppState, d: CharacterData, sameCharacter: bo
       h.bad.push(i);
       return keep ? st.s[i] : [1, 0, 20, 20, 20];
     }
+    if (r.sup) sup = true;
     return [r.phase, keep && st.s[i][0] === r.phase ? st.s[i][1] : 0, ...r.lines];
   });
+
+  h.sup = sup;
 
   h.ref = REFINE_PARTS.map((name, i) => {
     const item = d.equipment.find((x) => x.type === name || (name === '견갑' && /어깨/.test(x.type)));
