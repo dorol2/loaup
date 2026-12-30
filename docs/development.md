@@ -25,6 +25,7 @@ npm run build    # 타입 검사 후 dist/ 생성
 | `src/lib/refine.ts` | 재련 재료표, 선택 재료 최적화, 평균 비용 |
 | `src/lib/recommend.ts` | 스펙업 후보와 순위, 적용과 되돌리기, 목표 전투력까지의 순서 |
 | `src/lib/grid.ts` | 아크 그리드 코어·젬 읽기와 젬 교체 계산 |
+| `src/lib/polish.ts` | 연마 단계와 장비 등급이 올리는 전투력 |
 | `src/lib/effects.ts` | 장비·보석·아크 그리드 효과 합계 |
 | `src/lib/api.ts` | 로스트아크 오픈 API 호출, 캐시 |
 | `src/lib/parse.ts` | 마력 주입, 보석 응답 해석 |

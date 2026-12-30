@@ -1,6 +1,7 @@
 import { REFINE_PARTS, SCROLL_PARTS, SLOTS, scrollKey } from './data';
 import { parseCores, type RawGrid } from './grid';
 import { parseBaseAttack, parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
+import { parseItemLevel, readGear } from './polish';
 import { guessStat, isGuessedStat } from './power';
 import { characterOf } from './state';
 import { MATERIALS } from './refine';
@@ -51,14 +52,14 @@ async function cached<T>(name: string, ttl: number, force: boolean, load: () => 
 }
 
 // ---- 캐릭터 ----
-interface RawEquipment { Type: string; EnhanceLevel?: number; Tooltip?: string }
+interface RawEquipment { Type: string; Grade?: string; EnhanceLevel?: number; Tooltip?: string }
 interface RawProfile { CombatPower?: string | number; Stats?: { Type: string; Tooltip?: string | string[] }[] }
 interface RawEngravings { Effects?: { Name?: string; Level?: number; EnhanceLevel?: number }[] }
 
 const KOREAN_TYPE: Record<string, string> = { 'holy relic': '성물', sigil: '인장', belt: '허리띠' };
 
 export interface CharacterData {
-  equipment: { type: string; level?: number; tooltip: string }[];
+  equipment: { type: string; level?: number; grade?: string; lv?: number; tooltip: string }[];
   engravings: [string, number | undefined, number | undefined][];
   gems: ReturnType<typeof parseGems>;
   combatPower: number;
@@ -68,7 +69,7 @@ export interface CharacterData {
 }
 
 export const fetchCharacter = (key: string, name: string, force: boolean) =>
-  cached<CharacterData>('char6:' + name, CHARACTER_TTL, force, async () => {
+  cached<CharacterData>('char7:' + name, CHARACTER_TTL, force, async () => {
     const base = '/armories/characters/' + encodeURIComponent(name);
     // 각인이나 스킬만 실패하면 나머지는 그대로 보여준다
     const optional = <T,>(p: string) =>
@@ -87,7 +88,7 @@ export const fetchCharacter = (key: string, name: string, force: boolean) =>
     return {
       equipment: (eq ?? []).map((x) => {
         const type = KOREAN_TYPE[String(x.Type).toLowerCase()] ?? x.Type;
-        return { type, level: x.EnhanceLevel, tooltip: /성물|인장|목걸이|귀걸이|반지|팔찌/.test(type) ? (x.Tooltip ?? '') : '' };
+        return { type, level: x.EnhanceLevel, grade: x.Grade, lv: parseItemLevel(x.Tooltip), tooltip: /성물|인장|목걸이|귀걸이|반지|팔찌/.test(type) ? (x.Tooltip ?? '') : '' };
       }),
       engravings: (eng?.Effects ?? []).map((x) => [String(x.Name ?? '').replace(/\s*Lv\..*$/, ''), x.Level, x.EnhanceLevel]),
       gems: parseGems(skills),
@@ -164,6 +165,7 @@ export function applyCharacter(st: AppState, d: CharacterData, sameCharacter: bo
 
   h.sup = sup;
 
+  h.gear = readGear(d.equipment);
   h.grid = parseCores(d.grid, sup);
   const slots = d.grid?.Slots ?? [];
   if (slots.length && !h.grid.some((x) => x.gems.some(Boolean))) {

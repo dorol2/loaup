@@ -12,6 +12,7 @@ import { InfusionDetail } from './components/InfusionDetail';
 import { Notes } from './components/Notes';
 import { OptionTables } from './components/OptionTables';
 import { Plan } from './components/Plan';
+import { PolishTable } from './components/PolishTable';
 import { RefineDetail } from './components/RefineDetail';
 import { RefineSettings } from './components/RefineSettings';
 import { Roster } from './components/Roster';
@@ -58,6 +59,7 @@ export function App() {
           <Plan st={app.state} update={update} />
           <Candidates st={st} input={app.state} update={update} />
           <GemCompare st={st} update={update} />
+          <PolishTable st={st} />
           <RoutePlan st={st} update={update} />
           <Calibration st={st} update={update} />
         </main>

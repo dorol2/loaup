@@ -4,6 +4,7 @@ import { ENGRAVING_BASE, GEM_GAIN, GRADE_PROB, KIND_PROB, OPTION_NAMES, PHASE_ST
 import { effects } from './effects';
 import { guessStat, infusionRatio, marginal, refineGain, refineRatio } from './power';
 import { CORE_NAMES, corePower, gemSwap, parseCores } from './grid';
+import { GEAR, amount, gearGain, itemLevel, parseItemLevel, readGear } from './polish';
 import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
 import { applyCandidate, calibrate, candidates, expectedPower, keepPlan, routeTo, scrollOffers, undoLast } from './recommend';
 import { refinePlan, refineRange } from './refine';
@@ -345,10 +346,47 @@ describe('젬 비교', () => {
     expect(r).toMatchObject({ point: 16, used: 17, fits: false, crossed: true });
     expect(r.gain).toBeLessThan(-2);
   });
+  // 2026-12-30 전투정보실에 나온 툴팁의 모양 그대로다
+  it('실제 툴팁을 읽는다', () => {
+    const part = (a: string, b: string) => ({ type: 'ItemPartBox', value: { Element_000: `<FONT COLOR='#A9D0F5'>${a}</FONT>`, Element_001: b } });
+    const core = JSON.stringify({ Element_000: { value: "<P ALIGN='CENTER'>질서의 해 코어 : 예측불가</P>" }, Element_001: { value: { leftStr0: '<FONT>유물 아크 그리드 코어</FONT>' } }, Element_003: part('코어 타입', '질서 - 해'), Element_004: part('코어 공급 의지력', '<FONT>15</FONT> 포인트') });
+    const gem = JSON.stringify({ Element_000: { value: '질서의 젬 : 안정' }, Element_004: part('젬 기본 정보', '젬 타입 : 질서<BR>젬 포인트 : 15'), Element_005: part('젬 효과', '필요 의지력 : <FONT>3</FONT> (기본 값 8 – 의지력 효율 5 )<BR>질서 포인트 : <FONT>2</FONT><BR>[낙인력] Lv.5<BR>낙인력 +0.83%<BR>[공격력] Lv.3<BR>공격력 +0.16%') });
+    const raw = { Slots: [{ Name: '질서의 해 코어 : 예측불가', Point: 17, Tooltip: core, Gems: [{ Tooltip: gem }] }] };
+    expect(parseCores(raw)[0]).toEqual({ k: 0, g: '유물', p: 17, w: 15, gems: [{ t: 0, w: 3, p: 2, lv: [3, 0] }] });
+    expect(parseCores(raw, true)[0].gems[0]!.lv).toEqual([5, 0]);
+    expect(parseCores({ Slots: [{ ...raw.Slots[0], Tooltip: core.replace('>15<', '>16<') }] })[0].w).toBe(16);
+  });
   it('코어와 젬 툴팁을 읽고, 모르는 모양이면 젬을 비운다', () => {
     const tip = JSON.stringify({ a: { value: '<FONT>질서의 젬 : 안정</FONT>' }, b: { value: { x: '필요 의지력 : <FONT>4</FONT> (기본 8)<BR>질서 포인트 : <FONT>5</FONT>', y: '[<FONT>공격력</FONT>] Lv.3<BR>공격력 +0.16%<BR>[추가 피해] Lv.<FONT>2</FONT>' } } });
     const raw = { Slots: [{ Name: '질서의 해 코어 : 예측불가', Grade: '유물', Point: 17, Tooltip: '{}', Gems: [{ Tooltip: tip }, { Tooltip: '{}' }] }] };
     expect(parseCores(raw)).toEqual([{ k: CORE_NAMES.indexOf('질서의 해'), g: '유물', p: 17, w: 15, gems: [{ t: 0, w: 4, p: 5, lv: [3, 2] }, null] }]);
     expect(parseCores(null)).toEqual([]);
+  });
+});
+
+describe('연마', () => {
+  const gear = (o: Record<string, number>) => GEAR.map(([n]) => ({ g: '전설', lv: o[n] }));
+  const at = (n: string) => GEAR.findIndex((x) => x[0] === n);
+  const taro = gear({ 무기: 1760, 완갑: 1755, 성물: 1765, 인장: 1765, 투구: 1755, 견갑: 1750, 상의: 1760, 하의: 1750, 장갑: 1750, 허리띠: 1755, 목걸이: 1755, '귀걸이 1': 1775, '귀걸이 2': 1775, '반지 1': 1775, '반지 2': 1755, 팔찌: 1755 });
+  const bard = gear({ 무기: 1755, 완갑: 1755, 성물: 1765, 인장: 1760, 투구: 1755, 견갑: 1750, 상의: 1755, 하의: 1750, 장갑: 1750, 허리띠: 1770, 목걸이: 1760, '귀걸이 1': 1760, '귀걸이 2': 1760, '반지 1': 1760, '반지 2': 1760, 팔찌: 1765 });
+  it.each([
+    [taro, 6214.63, '무기', 1765, 6236.73], [taro, 6214.63, '무기', 1800, 6407.31], [taro, 6214.63, '완갑', 1800, 6424.07], [taro, 6214.63, '투구', 1800, 6287.41],
+    [taro, 6214.63, '견갑', 1755, 6222.17], [taro, 6214.63, '상의', 1775, 6233.08], [taro, 6214.63, '허리띠', 1775, 6240.98], [taro, 6214.63, '목걸이', 1800, 6297.5],
+    [taro, 6214.63, '귀걸이 1', 1780, 6222.64], [taro, 6214.63, '반지 1', 1800, 6249.48], [taro, 6214.63, '팔찌', 1775, 6246.94], [taro, 6214.63, '인장', 1800, 6375.97], [taro, 6214.63, '성물', 1775, 6258.86],
+    [bard, 6007.57, '무기', 1800, 6212.88], [bard, 6007.57, '인장', 1800, 6182.22], [bard, 6007.57, '목걸이', 1800, 6080.51], [bard, 6007.57, '귀걸이 1', 1775, 6029.75],
+  ] as const)('로펙과 증가분이 5%% 안에서 맞는다 (%#: %s)', (g, cp, name, to, lopec) => {
+    const i = at(name);
+    expect(Math.abs((cp * gearGain(g, i, g[i].lv, to)) / 100 / (lopec - cp) - 1)).toBeLessThan(0.05);
+  });
+  it.each([
+    ['무기', 1760, 104363], ['무기', 1755, 101487], ['완갑', 1755, 99516], ['인장', 1765, 101070], ['인장', 1760, 98284], ['성물', 1765, 103154], ['투구', 1755, 141228], ['견갑', 1750, 146916],
+    ['상의', 1760, 116522], ['상의', 1755, 113310], ['하의', 1750, 119768], ['장갑', 1750, 164482], ['허리띠', 1755, 123163], ['허리띠', 1770, 133937], ['목걸이', 1755, 160934], ['목걸이', 1760, 165496],
+    ['귀걸이 1', 1775, 156098], ['귀걸이 1', 1760, 143542], ['반지 1', 1775, 128551], ['반지 1', 1755, 114953], ['팔찌', 1755, 151081], ['팔찌', 1765, 159767],
+  ] as const)('전투정보실의 능력치와 같다 (%s %i레벨)', (name, lv, stat) => expect(Math.abs(amount(at(name), lv) / stat - 1)).toBeLessThan(0.0005));
+  it('등급과 아이템 레벨을 읽고 단계로 맞지 않으면 비운다', () => {
+    expect(parseItemLevel('{"leftStr2":"<FONT SIZE=\'14\'>아이템 레벨 1,760 (티어 4)</FONT>"}')).toBe(1760);
+    const r = readGear([{ type: '무기', grade: '전설', lv: 1760 }, { type: '어깨', grade: '유물', lv: 1775 }, { type: '반지', grade: '전설', lv: 1755 }, { type: '반지', grade: '전설', lv: 1763 }]);
+    expect([r[at('무기')], r[at('견갑')], r[at('반지 1')], r[at('반지 2')], r[at('투구')]]).toEqual([{ g: '전설', lv: 1760 }, { g: '유물', lv: 1775 }, { g: '전설', lv: 1755 }, null, null]);
+    expect(itemLevel('전설', 5)).toBe(itemLevel('유물', 0));
   });
 });

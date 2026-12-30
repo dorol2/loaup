@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { PHASES, POLISH, optionName, shownBase, type PolishKey } from '../lib/data';
 import { nf, points } from '../lib/format';
 import { lineValue, phaseMultiplier } from '../lib/infusion';
+import { SPECIAL_GAIN } from '../lib/polish';
 import type { Env, SlotKind } from '../lib/types';
 import { Section, Select } from './fields';
 
@@ -21,7 +22,7 @@ export function OptionTables({ env, cp, sup }: { env: Env; cp: number; sup?: boo
   const [kind, setKind] = useState<SlotKind>('b');
   const [phase, setPhase] = useState(11);
   const [part, setPart] = useState<PolishKey>('w12');
-  const polish = (name: string, v: number) => (name.startsWith('무기') ? v / 2 : name.startsWith('기본') ? (v / env.atk) * 100 : (v / env.stat) * 50);
+  const polish = (name: string, v: number) => (name.startsWith('특수') ? v * SPECIAL_GAIN : name.startsWith('무기') ? v / 2 : name.startsWith('기본') ? (v / env.atk) * 100 : (v / env.stat) * 50);
   return (
     <Section
       title="옵션별 전투력 표"
@@ -62,7 +63,7 @@ export function OptionTables({ env, cp, sup }: { env: Env; cp: number; sup?: boo
           </tbody>
         </table>
       </div>
-      <p className="note">3·5번째 줄의 특수 효과(극대화·숙련도 등)는 환산값이 공개되지 않아 뺐습니다. 생명력, 마나, 무력화는 0으로 봅니다.</p>
+      <p className="note">고대 장비에만 붙습니다. 특수 효과는 무기·완갑·방어구에서 극대화(서포터 가호), 성물·인장·장신구에서 숙련도(서포터 성흔)입니다. 생명력, 마나, 무력화는 0으로 봅니다.</p>
     </Section>
   );
 }

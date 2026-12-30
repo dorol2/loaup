@@ -160,7 +160,7 @@ export function candidates(st: AppState): Candidate[] {
     });
   });
 
-  add({ id: 'polish', kind: '연마', tag: '확률', name: '연마 효과 변환', gain: 0, cost: 0, source: '입력 필요', tip: '원하는 효과까지 드는 평균 비용', apply: (p) => dropOverride(p, 'polish') });
+  add({ id: 'polish', kind: '연마', tag: '확률', name: '연마 효과 변환', gain: 0, cost: 0, source: '입력 필요', tip: '고대 장비의 효과를 바꿀 때. 연마 단계는 아래 연마 표에서 계산', apply: (p) => dropOverride(p, 'polish') });
   add({ id: 'grid', kind: '아크 그리드', tag: '드롭', name: '젬 교체', gain: 0, cost: 0, source: '입력 필요', tip: '아래 젬 비교에서 새 젬을 넣으면 계산해서 추가', apply: (p) => dropOverride(p, 'grid') });
   h.my.forEach((x, i) =>
     out.push({

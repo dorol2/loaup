@@ -23,6 +23,7 @@ const demoCharacter = (): AppState['h'] => ({
   hide: [],
   fx: [],
   grid: [],
+  gear: [],
 });
 
 const sample = (): AppState => ({

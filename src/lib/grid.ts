@@ -98,7 +98,7 @@ export interface RawGrid {
   Effects?: { Name?: string; Tooltip?: string }[] | null;
 }
 
-const text = (s?: string) => String(s ?? '').replace(/<[^>]*>|\\[nrt]/g, ' ').replace(/\s+/g, ' ');
+const text = (s?: string) => String(s ?? '').replace(/<[^>]*>|\\[nrt]|"Element_\d+"/g, ' ').replace(/\s+/g, ' ');
 const first = (s: string, re: RegExp) => { const m = s.match(re); return m ? +m[1] : null; };
 
 /** 젬 하나. 종류, 의지력, 포인트, 두 효과가 모두 읽혀야 값을 준다 */
@@ -127,7 +127,7 @@ export function parseCores(raw: RawGrid | null, sup?: boolean): GridCore[] {
     const sum = gems.reduce((n, g) => n + (g?.p ?? 0), 0);
     return [{
       k: CORE_NAMES.indexOf(`${m[1]}의 ${m[2]}`), g: grade, p: slot.Point ?? sum,
-      w: first(s, /공급 ?의지력[^\d가-힣]{0,6}(\d+)/) ?? CORE_WILL[grade] ?? 0, gems,
+      w: first(s, /공급 ?의지력[^\d가-힣]{0,20}(\d+)/) ?? CORE_WILL[grade] ?? 0, gems,
     }];
   });
 }
