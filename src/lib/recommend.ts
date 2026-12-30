@@ -1,7 +1,7 @@
-import { ENGRAVING_GAIN, GEM_GAIN, MAX_PHASE, PHASE_STEP, REFINE_PARTS, SLOTS, refineGain } from './data';
+import { ENGRAVING_BASE, GEM_GAIN, MAX_PHASE, PHASE_STEP, REFINE_PARTS, SLOTS } from './data';
 import { gold, nf } from './format';
 import { averageLines, bestOfN, infuseCost, linesValue, phaseMultiplier, triesToNextPhase } from './infusion';
-import { infusionRatio, marginal } from './power';
+import { infusionRatio, marginal, refineGain, refineRatio } from './power';
 import { boostLabel, refinePlan } from './refine';
 import { characterOf, withCharacter } from './state';
 import type { AppState, Character, GainKind, PlanStep, Tag } from './types';
@@ -80,7 +80,7 @@ export function candidates(st: AppState): Candidate[] {
     if (lv == null || lv > 24) return;
     const r = refinePlan(i, lv, h.art[i] ?? 0, st.mat);
     add({
-      id: `r${i}-${lv}`, kind: '재련', gainKind: refineKind(i), tag: '천장', name: `${name} ${lv}→${lv + 1}단계`, gain: refineGain(i, lv), cost: r.cost,
+      id: `r${i}-${lv}`, kind: '재련', gainKind: refineKind(i), tag: '천장', name: `${name} ${lv}→${lv + 1}단계`, gain: refineGain(h.ref, i), cost: r.cost,
       tip: `평균 ${r.mean.toFixed(1)}번, ${boostLabel(i, r)}, 장기백 ${gold(r.worst)}`,
       apply: (p) => {
         const next = editCharacter(p, (c) => { c.ref[i] = lv + 1; });
@@ -93,11 +93,11 @@ export function candidates(st: AppState): Candidate[] {
     });
   });
 
-  h.eng.forEach(([name, book], i) => {
+  h.eng.forEach(([name, book, slot], i) => {
     if (!name || book > 3) return;
     const price = h.m.book[name];
     add({
-      id: `e${name}${book}`, kind: '각인', gainKind: 'engraving', tag: '확정', name: `${name} 유물 ${book}→${book + 1}단계`, gain: ENGRAVING_GAIN, cost: price ? price * 5 : 0,
+      id: `e${name}${book}`, kind: '각인', gainKind: 'engraving', tag: '확정', name: `${name} 유물 ${book}→${book + 1}단계`, gain: 100 / (ENGRAVING_BASE + book + slot), cost: price ? price * 5 : 0,
       tip: price ? `각인서 5권, 권당 ${gold(price)}` : '각인서 5권 값을 넣으세요',
       apply: (p) => editCharacter(p, (c) => { c.eng[i][1] = book + 1; }),
     });
@@ -209,9 +209,9 @@ function power(st: AppState, c: Character, base: Character): number {
   const k = (kind: GainKind) => st.h.cal[kind] || 1;
   let v = 1;
   const up = (x: number) => { v *= 1 + x / 100; };
-  c.ref.forEach((lv, i) => { if (base.ref[i] != null) for (let n = 0; n < (lv ?? 0); n++) up(refineGain(i, n) * k(refineKind(i))); });
+  v *= refineRatio(c.ref, base.ref, (i) => k(refineKind(i)));
   up((infusionRatio(st.e, c, base) - 1) * 100 * k('infusion'));
-  c.eng.forEach((x, i) => x[0] && base.eng[i][0] && up((x[1] + x[2]) * ENGRAVING_GAIN * k('engraving')));
+  c.eng.forEach((x, i) => x[0] && base.eng[i][0] && up(((x[1] + x[2]) * 100 / ENGRAVING_BASE) * k('engraving')));
   if (base.gem.length) c.gem.forEach((lv) => { for (let n = 6; n < lv; n++) up(GEM_GAIN[n] * k('gem')); });
   return v;
 }

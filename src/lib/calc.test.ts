@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { goalTable, lineValue, triesToNextPhase } from './infusion';
-import { refineGain } from './data';
+import { ENGRAVING_BASE, GEM_GAIN } from './data';
 import { effects } from './effects';
-import { guessStat, infusionRatio, marginal } from './power';
+import { guessStat, infusionRatio, marginal, refineGain, refineRatio } from './power';
 import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
 import { applyCandidate, calibrate, candidates, expectedPower, keepPlan, routeTo, undoLast } from './recommend';
 import { refinePlan, refineRange } from './refine';
 import { characterOf, isEdited, loadState, memoOf, resetCharacter, withCharacter, withMemo } from './state';
 
-const STEP = 1 + refineGain(0, 18) / 100; // 예시 캐릭터의 무기 18→19단계
 const st = loadState(); // 저장소가 없으면 예시 상태
+const STEP = 1 + refineGain(st.h.ref, 0) / 100; // 예시 캐릭터의 무기 18→19단계
 const mean = (reforges: number) => goalTable(st.e, 'a', reforges).map((x) => Math.round(x.mean));
 const tip = (...lines: string[]) => JSON.stringify({ Element_000: { value: '힘 +12000' }, Element_001: { value: { a: '<FONT>마력 주입</FONT>', b: lines.join('<BR>') } } });
 
@@ -137,7 +137,7 @@ describe('적용, 순서, 맞추기', () => {
     const next = calibrate(st, first(st, 'r2'), 9);
     expect((first(next, 'r2').gain / 100) * 3000).toBeCloseTo(9, 6);
     expect(first(next, 'r3').source).toBe('실측 반영');
-    expect(first(next, 'r0').gain).toBe(refineGain(0, 18));
+    expect(first(next, 'r0').gain).toBe(refineGain(st.h.ref, 0));
   });
 });
 
@@ -213,12 +213,30 @@ describe('로펙 시뮬레이터와 비교', () => {
     const gain = (lineValue(marginal(now), 'a', 4, 5) - lineValue(marginal(now), 'a', 5, 5)) / 100;
     expect(12004.22 * (1 + gain)).toBeCloseTo(12100, -1);
   });
-  it('재련 구간별 증가가 맞는다', () => {
-    const between = (part: number, a: number, b: number) => { let v = 1; for (let n = a; n < b; n++) v *= 1 + refineGain(part, n) / 100; return v; };
-    for (const [part, a, b, from, to] of [
-      [0, 0, 10, 10648.67, 11036.77], [0, 10, 15, 11036.77, 11261.43], [0, 15, 20, 11261.43, 11574.64], [0, 20, 24, 11574.64, 11913.14], [0, 24, 25, 11913.14, 12004.22],
-      [0, 20, 21, 7604.2, 7660.39], [2, 0, 6, 11669.26, 11743.13], [2, 6, 11, 11743.13, 11812.45], [2, 11, 16, 11812.45, 11893.41], [2, 16, 21, 11893.41, 12004.22],
-      [2, 21, 22, 12004.22, 12032.05], [2, 22, 25, 12032.05, 12120.6], [2, 19, 20, 7604.2, 7619.3],
-    ]) expect(Math.abs(between(part, a, b) - to / from)).toBeLessThan(0.0006);
+  // 슬레이어(전투력 6,214.63)는 마력 주입 식과 재련 증가량을 만들 때 쓰지 않은 캐릭터다
+  it('다른 직업도 전체 변경의 증가분이 2% 안에서 맞는다', () => {
+    const x = make(6214.63, 564489, [[2, 0, 1, 20, 1], [10, 0, 4, 8, 2], ear, ear, ear, ear, ear, [1, 0, 18, 7, 2]]);
+    const grade = (s: number[][], g: number) => s.map((l) => [l[0], l[1], ...l.slice(2).map((id) => (id === 20 ? 20 : Math.floor(id / 5) * 5 + g))]);
+    for (const [s, lopec] of [[phase(x.c.s, 11), 7024.09], [grade(x.c.s, 4), 6893.7], [grade(x.c.s, 0), 5726.06], [grade(phase(x.c.s, 11), 4), 8446.42]] as const)
+      expect(Math.abs((x.predict(s) - 6214.63) / (lopec - 6214.63) - 1)).toBeLessThan(0.02);
+  });
+  const tea = { cp: 12004.22, ref: [25, 25, 21, 21, 21, 21, 21, 21] };
+  const green = { cp: 7604.2, ref: [20, 23, 19, 19, 19, 19, 19, 9] };
+  const taro = { cp: 6214.63, ref: [16, 20, 15, 15, 15, 15, 15, 5] };
+  it.each([
+    [tea, 0, 0, 10648.67], [tea, 0, 10, 11036.77], [tea, 0, 11, 11079.78], [tea, 1, 15, 11261.43], [tea, 0, 20, 11574.64], [tea, 0, 24, 11913.14],
+    [tea, 2, 0, 11669.26], [tea, 7, 0, 11669.26], [tea, 2, 6, 11743.13], [tea, 2, 15, 11874.18], [tea, 2, 16, 11893.41], [tea, 2, 19, 11955.65], [tea, 2, 22, 12032.05], [tea, 4, 25, 12120.6],
+    [green, 0, 21, 7660.39], [green, 2, 20, 7619.3],
+    [taro, 0, 17, 6253.4], [taro, 0, 25, 6647.52], [taro, 0, 0, 5789.11], [taro, 7, 6, 6222.96], [taro, 7, 25, 6461.99],
+  ])('재련 증가분이 5%% 안에서 맞는다 (%o, 부위 %i를 %i단계로)', ({ cp, ref }, part, to, lopec) => {
+    const ours = cp * refineRatio(ref.map((lv, i) => (i === part ? to : lv)), ref) - cp;
+    expect(Math.abs(ours / (lopec - cp) - 1)).toBeLessThan(0.05);
+  });
+  it('보석과 각인의 증가가 맞는다', () => {
+    for (const [lv, from, to] of [[7, 5176.1, 5521.78], [8, 5521.78, 5893.16], [9, 5893.16, 6287.03], [10, 6287.03, 6708.3], [11, 6708.3, 6990.45], [9, 11394.22, 12141.57], [10, 12141.57, 12940.83], [11, 12940.83, 13474.67]])
+      expect(Math.abs((1 + GEM_GAIN[lv] / 100) ** 11 / (to / from) - 1)).toBeLessThan(0.0015);
+    // [지금 단계 합, 바뀐 단계, 지금 전투력, 바뀐 전투력]
+    for (const [n, d, from, to] of [[11, -1, 6214.63, 6176.81], [11, -4, 6214.63, 6063.36], [11, -6, 6214.63, 5987.73], [4, 1, 6214.63, 6254.13], [4, 7, 6214.63, 6491.13], [4, -1, 12004.22, 11928.91]])
+      expect(Math.abs(d / (ENGRAVING_BASE + n) / (to / from - 1) - 1)).toBeLessThan(0.02);
   });
 });

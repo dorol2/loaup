@@ -1,4 +1,4 @@
-import { ENV_FIELDS, GEM_ATTACK } from './data';
+import { ENV_FIELDS, GEM_ATTACK, REFINE_STEP } from './data';
 import { effects } from './effects';
 import type { AppState, Character, Env } from './types';
 
@@ -61,3 +61,30 @@ export function marginal(st: AppState): Env {
     ps: 1 / +(attackBase(st.h.gem) + now.percent / 100).toFixed(2),
   };
 }
+
+// ---- 재련 ----
+// 전투력 ∝ √(무기 공격력 합 × 힘·민첩·지능 합). 단계마다 정해진 양이 더해지므로 합이 낮은 캐릭터일수록 한 단계의 비율이 크다
+
+const FULL = 100_000;
+/** 기준 캐릭터의 재련 단계와, 단계가 모자란 만큼에 곱하는 수. 단계가 낮으면 장비 등급과 장신구도 낮아 그만큼 합이 더 작다 */
+const GROUPS = [
+  { step: REFINE_STEP.weapon, level: 25, parts: [0, 1], gap: 1.22 },
+  { step: REFINE_STEP.armor, level: 21, parts: [2, 3, 4, 5, 6, 7], gap: 1.3 },
+];
+const between = (step: number[], from: number, to: number) => step.slice(from, to).reduce((s, x) => s + x, 0) - step.slice(to, from).reduce((s, x) => s + x, 0);
+type Levels = (number | null)[];
+
+/** 재련이 base에서 ref로 바뀌었을 때의 전투력 배율. 읽지 못한 부위는 뺀다. scale은 실제 증가로 맞춘 배율 */
+export function refineRatio(ref: Levels, base: Levels, scale: (part: number) => number = () => 1): number {
+  return GROUPS.reduce((ratio, { step, level, parts, gap }) => {
+    const known = parts.filter((i) => base[i] != null);
+    if (!known.length) return ratio;
+    const short = known.reduce((s, i) => s + between(step, base[i]!, level), 0) * (parts.length / known.length);
+    const added = known.reduce((s, i) => s + between(step, base[i]!, ref[i] ?? base[i]!) * scale(i), 0);
+    return ratio * Math.sqrt(1 + added / (FULL - gap * short));
+  }, 1);
+}
+
+/** 지금 단계에서 part를 한 단계 올릴 때 전투력 % */
+export const refineGain = (ref: Levels, part: number) =>
+  (refineRatio(ref.map((lv, i) => (i === part && lv != null ? lv + 1 : lv)), ref) - 1) * 100;
