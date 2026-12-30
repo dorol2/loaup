@@ -1,4 +1,4 @@
-import { REFINE_PARTS, SLOTS } from './data';
+import { REFINE_PARTS, SCROLL_PARTS, SLOTS, scrollKey } from './data';
 import { parseBaseAttack, parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
 import { guessStat, isGuessedStat } from './power';
 import { characterOf } from './state';
@@ -266,6 +266,44 @@ export const fetchMaterials = (key: string, force: boolean) =>
 
 export const applyMaterials = (st: AppState, price: number[]): AppState => ({
   ...st, mat: { ...st.mat, price: st.mat.price.map((old, i) => price[i] || old) },
+});
+
+const SCROLL_NAME = '마력 주입 주문서';
+
+/** 마력 주입 주문서 18종의 시세(scrollKey별). 못 찾은 것은 빠진다 */
+export const fetchScrolls = (key: string, force: boolean) =>
+  cached<Record<string, number>>('scroll', PRICE_TTL, force, async () => {
+    const out: Record<string, number> = {};
+    const read = async (code: number) => {
+      for (const page of [1, 2, 3]) {
+        const items = await searchMarket(key, code, SCROLL_NAME, page);
+        for (const x of items) {
+          const m = x.Name.match(/^(\d)등급 (\S+) 마력 주입 주문서$/);
+          const price = (x.CurrentMinPrice || x.RecentPrice || 0) / (x.BundleCount || 1);
+          if (m && price > 0 && (SCROLL_PARTS as readonly string[]).includes(m[2])) {
+            const k = scrollKey(m[2], +m[1]);
+            out[k] = Math.min(out[k] ?? Infinity, price);
+          }
+        }
+        if (items.length < 10) break;
+      }
+      return Object.keys(out).length > 0;
+    };
+    const known = store.get<number>('scrollcat');
+    if (known && (await read(known))) return out;
+    const all = await categories(key);
+    const score = (c: Category) => (/주문서|마력/.test(c.CodeName ?? '') ? 2 : /재료|강화|성장|장신구/.test(c.CodeName ?? '') ? 1 : 0);
+    const codes = [...all.flatMap((c) => c.Subs ?? []).filter((c) => score(c) === 2), ...[...all].sort((a, b) => score(b) - score(a))].slice(0, 15);
+    for (const c of codes)
+      if (await read(c.Code)) {
+        store.set('scrollcat', c.Code);
+        return out;
+      }
+    throw new Error('거래소에서 주문서를 찾지 못했습니다. 주문서는 넣어 둔 가격으로 계산합니다.');
+  });
+
+export const applyScrolls = (st: AppState, price: Record<string, number>): AppState => ({
+  ...st, sc: { ...st.sc, price: { ...st.sc.price, ...price } },
 });
 
 /** 보석과 유물 각인서 시세 */

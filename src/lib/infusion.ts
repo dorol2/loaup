@@ -1,7 +1,7 @@
 import {
   CORES_PER_INFUSE, GRADE_PROB, INFUSE_GOLD, KIND_PROB, MAX_PHASE, OPTION_BASE, PHASE_STEP, SLOTS, phaseNeed, phaseRates,
 } from './data';
-import type { Env, InfusionSlot, Scroll, SlotKind } from './types';
+import type { Env, InfusionSlot, SlotKind } from './types';
 
 // 옵션 3줄의 조합 2,925가지(순서 무시)와 각각의 확률
 const TRIPLES: [number, number, number][] = [];
@@ -197,17 +197,53 @@ export const goalTable = (env: Env, kind: SlotKind, reforges: number) =>
     return { name, mean: 1 / p, unlucky: Math.max(1, Math.log(0.1) / Math.log(1 - p)), cost: infuseCost(env, kind, used) / p, used };
   });
 
-/** 주문서와 직접 주입 비교 */
-export function compareScroll(env: Env, slots: InfusionSlot[], c: Scroll) {
-  const [name, kind] = SLOTS[c.slot];
-  const [phase, xp, ...lines] = slots[c.slot];
-  const target = linesValue(env, kind, [c.l0, c.l1, c.l2], c.p);
-  const gain = target - linesValue(env, kind, lines, phase) + PHASE_STEP[kind] * (env.ps ?? 1) * (c.p - phase);
-  if (gain <= 0) return { name, gain, tries: 0, cost: 0, buy: false };
-  const [p, used] = bestWithReforge(payoff(env, kind, c.p, (x) => +(x >= target - 1e-9)), env.mod);
-  let up = 0;
-  for (let q = phase; q < c.p; q++) up += triesToNextPhase(q, q === phase ? xp : 0, used);
-  const tries = Math.max(up, 1 / p);
-  const cost = tries * infuseCost(env, kind, used);
-  return { name, gain, tries, cost, buy: c.price < cost };
+/** from에서 to위상까지 오르는 데 걸린 횟수가 n번일 확률 */
+function phaseTries(from: number, to: number, xp: number, reforges: number): number[] {
+  let dist = [1];
+  for (let p = from; p < to; p++) {
+    const [rate, gain, rate2, gain2] = phaseRates(p);
+    const q = 1 - (1 - rate) * (1 - rate2) ** reforges;
+    const cap = Math.max(1, Math.ceil((phaseNeed(p) - (p === from ? xp : 0)) / (gain + gain2 * reforges)));
+    // 한 단계는 매번 q로 오르고 cap번째에는 반드시 오른다
+    const next = Array<number>(dist.length + cap).fill(0);
+    let run = 0; // 아직 이 단계에 머물러 있을 확률
+    for (let n = 0; n < next.length; n++) {
+      next[n] += run * q;
+      run *= 1 - q;
+      if (n >= cap) {
+        const last = (dist[n - cap] ?? 0) * (1 - q) ** cap; // cap번 안에 못 오른 몫은 cap번째에 몰아 준다
+        next[n] += last;
+        run -= last;
+      }
+      run += dist[n] ?? 0;
+    }
+    dist = next;
+  }
+  return dist;
+}
+
+/**
+ * 목표 위상과 옵션이 주는 만큼의 전투력을 직접 주입으로 얻을 때까지의 평균 횟수와 비용. 더 좋은 옵션만 저장하고,
+ * 위상이 오를수록 모자란 옵션을 메울 수 있어 필요한 옵션이 낮아진다
+ */
+export function infuseUntil(env: Env, kind: SlotKind, slot: InfusionSlot, phase: number, target: number[]) {
+  const [from, xp, ...lines] = slot;
+  const step = PHASE_STEP[kind] * (env.ps ?? 1);
+  const goal = linesValue(env, kind, target, phase) + step * phase - 1e-9;
+  // 위상별로 [주입 한 번에 필요한 옵션이 나올 확률, 쓰는 변성]. 지금 옵션으로 충분하면 1
+  const odds = Array.from({ length: MAX_PHASE - from + 1 }, (_, i): [number, number] => {
+    const need = goal - step * (from + i);
+    return linesValue(env, kind, lines, from + i) >= need ? [1, 0] : bestWithReforge(payoff(env, kind, from + i, (x) => +(x >= need)), env.mod);
+  });
+  const used = Math.max(...odds.map((x) => x[1]));
+  // risen[i][n] = n번 안에 from+i위상에 닿을 확률
+  const risen = odds.map((_, i) => { let sum = 0; return phaseTries(from, from + i, xp, used).map((x) => (sum += x)); });
+  const at = (i: number, n: number) => (i >= risen.length ? 0 : (risen[i][n] ?? 1));
+  const end = risen.at(-1)!.length;
+  // 평균 횟수 = Σ P(n번 돌리고도 못 끝냄). 옵션의 순위는 위상과 상관없어 지금까지 나온 옵션을 지금 위상의 기준으로 본다
+  let tries = 0;
+  for (let n = 0; n < end; n++) odds.forEach(([p], i) => { if (p < 1) tries += (at(i, n) - at(i + 1, n)) * (1 - p) ** n; });
+  const last = odds.at(-1)![0];
+  if (last < 1) tries += (1 - last) ** end / last;
+  return { tries, cost: tries * infuseCost(env, kind, used) };
 }

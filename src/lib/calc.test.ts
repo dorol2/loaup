@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { goalTable, lineValue, triesToNextPhase } from './infusion';
-import { ENGRAVING_BASE, GEM_GAIN } from './data';
+import { goalTable, infuseUntil, lineValue, triesToNextPhase } from './infusion';
+import { ENGRAVING_BASE, GEM_GAIN, GRADE_PROB, KIND_PROB, PHASE_STEP, phaseNeed, phaseRates } from './data';
 import { effects } from './effects';
 import { guessStat, infusionRatio, marginal, refineGain, refineRatio } from './power';
 import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
-import { applyCandidate, calibrate, candidates, expectedPower, keepPlan, routeTo, undoLast } from './recommend';
+import { applyCandidate, calibrate, candidates, expectedPower, keepPlan, routeTo, scrollOffers, undoLast } from './recommend';
 import { refinePlan, refineRange } from './refine';
 import { characterOf, isEdited, loadState, memoOf, resetCharacter, withCharacter, withMemo } from './state';
 
@@ -238,5 +238,51 @@ describe('로펙 시뮬레이터와 비교', () => {
     // [지금 단계 합, 바뀐 단계, 지금 전투력, 바뀐 전투력]
     for (const [n, d, from, to] of [[11, -1, 6214.63, 6176.81], [11, -4, 6214.63, 6063.36], [11, -6, 6214.63, 5987.73], [4, 1, 6214.63, 6254.13], [4, 7, 6214.63, 6491.13], [4, -1, 12004.22, 11928.91]])
       expect(Math.abs(d / (ENGRAVING_BASE + n) / (to / from - 1) - 1)).toBeLessThan(0.02);
+  });
+});
+
+describe('주문서', () => {
+  const slot = [5, 0, 4, 1, 5]; // 4등급 주문서와 같다
+  const at = (s: number[]) => ({ ...st, s: st.s.map((x, i) => (i === 2 ? s : x)) });
+  it('이미 가진 것과 같은 주문서는 0, 윗등급은 오르고 아랫등급은 내려간다', () => {
+    const gain = scrollOffers(at(slot), 2).map((x) => x.gain);
+    expect(gain[3]).toBeCloseTo(0, 9);
+    expect([gain[0] > gain[1], gain[1] > gain[2], gain[2] > 0, gain[4] < 0, gain[5] < gain[4]]).toEqual([true, true, true, true, true]);
+  });
+  it('가격에 페온을 더하고, 적용하면 그 슬롯이 주문서 값으로 바뀐다', () => {
+    const slotted = at([1, 5000, 20, 20, 20]);
+    const now = { ...slotted, base: characterOf(slotted), sc: { price: { 목걸이4: 200000 }, pheon: 50000 } };
+    expect(scrollOffers(now, 2).map((x) => x.cost)).toEqual([0, 0, 0, 250000, 0, 0]);
+    const x = candidates(now).find((c) => c.id.startsWith('s2-'))!;
+    expect([x.name, x.cost]).toEqual(['목걸이에 4등급 주문서', 250000]);
+    expect(applyCandidate(now, x).s[2]).toEqual(slot);
+    expect(expectedPower(applyCandidate(now, x)).to).toBeCloseTo(3000 * (1 + x.gain / 100), 5);
+  });
+  it('직접 주입 평균은 규칙대로 굴린 모의실험과 같다', () => {
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const pick = (a: number[]) => { let r = rnd(), i = 0; while (i < a.length - 1 && (r -= a[i]) >= 0) i++; return i; };
+    const e = { ...marginal(st), mod: 0 };
+    const line = () => pick(KIND_PROB) * 5 + pick(GRADE_PROB);
+    const v = Array.from({ length: 12 }, (_, p) => Array.from({ length: 25 }, (_, id) => lineValue(e, 'a', id, p)));
+    const power = (p: number, l: readonly number[]) => l.reduce((s, id) => s + v[p][id], 0) + PHASE_STEP.a * e.ps! * p;
+    for (const [phase, target] of [[3, [3, 1, 5]], [5, [4, 1, 5]]] as const) {
+      const goal = power(phase, target) - 1e-9;
+      let total = 0;
+      const N = 10000;
+      for (let k = 0; k < N; k++) {
+        let p = 1, xp = 4000, own: readonly number[] = [20, 20, 20];
+        while (power(p, own) < goal) {
+          total++;
+          const roll = [line(), line(), line()];
+          if (power(p, roll) > power(p, own)) own = roll;
+          if (p === 11) continue;
+          const [rate, gain] = phaseRates(p);
+          xp += gain;
+          if (rnd() < rate || xp >= phaseNeed(p)) { p++; xp = 0; }
+        }
+      }
+      expect(Math.abs(infuseUntil(e, 'a', [1, 4000, 20, 20, 20], phase, [...target]).tries / (total / N) - 1)).toBeLessThan(0.03);
+    }
   });
 });

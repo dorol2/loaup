@@ -56,6 +56,26 @@ export const OPTION_CHOICES: [number, string][] = [
   ),
 ];
 
+// ---- 마력 주입 주문서 ----
+/** 거래소에서 사는 주문서의 [위상, 옵션 3줄]. 1등급부터, 목걸이·귀걸이·반지가 모두 같다 */
+export const SCROLLS: [phase: number, lines: number[]][] = [
+  [9, [4, 8, 8]], [8, [4, 4, 20]], [7, [3, 8, 8]], [5, [4, 1, 5]], [3, [3, 1, 5]], [1, [8, 7, 6]],
+];
+export const SCROLL_PARTS = ['목걸이', '귀걸이', '반지'] as const;
+/** 주문서 시세를 담는 이름. 예: 반지4 */
+export const scrollKey = (part: string, grade: number) => part + grade;
+/** 2026-12-30 거래소 최저가. 불러오기 전에만 쓴다 */
+const SCROLL_START: Record<(typeof SCROLL_PARTS)[number], number[]> = {
+  목걸이: [7799999, 4000000, 1370000, 248000, 49998, 151],
+  귀걸이: [10000000, 5120000, 1999999, 377777, 78900, 54],
+  반지: [8699999, 3800000, 1133222, 227000, 33998, 42],
+};
+export const SCROLL_PRICE: Record<string, number> = Object.fromEntries(
+  SCROLL_PARTS.flatMap((part) => SCROLL_START[part].map((price, i) => [scrollKey(part, i + 1), price])),
+);
+/** 주문서 한 장을 살 때 드는 페온의 골드 값. API에 없어 2026-12-30 로아업에 표시된 값으로 시작한다 */
+export const SCROLL_PHEON = 53237;
+
 // ---- 재련 ----
 export const REFINE_PARTS = ['무기', '완갑', '투구', '견갑', '상의', '하의', '장갑', '허리띠'];
 /**

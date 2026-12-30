@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PROXY, applyCharacter, applyCorePrices, applyMaterials, fetchCharacter, fetchCorePrices, fetchMarket, fetchMaterials, fetchPowers, fetchRoster } from './lib/api';
+import { PROXY, applyCharacter, applyCorePrices, applyMaterials, applyScrolls, fetchCharacter, fetchCorePrices, fetchMarket, fetchMaterials, fetchPowers, fetchRoster, fetchScrolls } from './lib/api';
 import { clock } from './lib/format';
 import { isEdited, loadState, memoOf, withMemo } from './lib/state';
 import * as store from './lib/store';
@@ -79,6 +79,12 @@ export function useApp() {
         const { data } = await fetchMaterials(apiKey, force);
         update((st) => applyMaterials(st, data));
         if (data.some((x) => !x)) done.push('재련 재료 일부는 시세를 찾지 못해 넣어 둔 값을 씁니다.');
+      } catch (e) {
+        errors.add(errorText(e));
+      }
+      try {
+        const { data } = await fetchScrolls(apiKey, force);
+        update((st) => applyScrolls(st, data));
       } catch (e) {
         errors.add(errorText(e));
       }

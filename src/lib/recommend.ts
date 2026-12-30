@@ -1,6 +1,6 @@
-import { ENGRAVING_BASE, GEM_GAIN, MAX_PHASE, PHASE_STEP, REFINE_PARTS, SLOTS } from './data';
+import { ENGRAVING_BASE, GEM_GAIN, MAX_PHASE, PHASE_STEP, REFINE_PARTS, SCROLLS, SCROLL_PARTS, SLOTS, scrollKey } from './data';
 import { gold, nf } from './format';
-import { averageLines, bestOfN, infuseCost, linesValue, phaseMultiplier, triesToNextPhase } from './infusion';
+import { averageLines, bestOfN, infuseCost, infuseUntil, linesValue, phaseMultiplier, triesToNextPhase } from './infusion';
 import { infusionRatio, marginal, refineGain, refineRatio } from './power';
 import { boostLabel, refinePlan } from './refine';
 import { characterOf, withCharacter } from './state';
@@ -43,6 +43,39 @@ const dropOverride = (st: AppState, id: string) => {
   return { ...st, h: { ...st.h, ov } };
 };
 
+const scrollPart = (slot: number) => SCROLL_PARTS.find((part) => SLOTS[slot][0].startsWith(part));
+/** 주문서를 쓸 수 있는 슬롯 번호 */
+export const SCROLL_SLOTS = SLOTS.map((_, i) => i).filter(scrollPart);
+
+export interface ScrollOffer {
+  slot: number;
+  grade: number;
+  phase: number;
+  lines: number[];
+  gain: number; // 전투력 %
+  cost: number; // 페온 포함
+  rate: number; // 전투력 1%당 골드. 오르지 않으면 Infinity
+}
+
+/** 이 슬롯에 쓸 수 있는 주문서 여섯 등급. 지금 옵션과 위상은 주문서 값으로 바뀐다 */
+export function scrollOffers(st: AppState, slot: number): ScrollOffer[] {
+  const now = characterOf(st);
+  return SCROLLS.map(([phase, lines], i) => {
+    const s = now.s.map((x, j) => (j === slot ? [phase, 0, ...lines] : x));
+    const gain = (infusionRatio(st.e, { ...now, s }, now) - 1) * 100;
+    const price = st.sc.price[scrollKey(scrollPart(slot)!, i + 1)] ?? 0;
+    const cost = price ? price + st.sc.pheon : 0;
+    return { slot, grade: i + 1, phase, lines, gain, cost, rate: gain > 1e-6 && cost ? cost / gain : Infinity };
+  });
+}
+
+/** 1%당 가장 싼 주문서. 살 만한 것이 없으면 undefined */
+export const bestScroll = (offers: ScrollOffer[]) =>
+  offers.reduce<ScrollOffer | undefined>((a, b) => (b.rate < (a?.rate ?? Infinity) ? b : a), undefined);
+
+/** 주문서를 썼을 때만큼의 전투력을 직접 주입으로 얻을 때 */
+export const directCost = (st: AppState, x: ScrollOffer) => infuseUntil(marginal(st), 'a', st.s[x.slot], x.phase, x.lines);
+
 /** 할 수 있는 스펙업 전체. 1%당 골드가 싼 순, 값이 빈 항목은 뒤로 */
 export function candidates(st: AppState): Candidate[] {
   const { h } = st;
@@ -72,6 +105,16 @@ export function candidates(st: AppState): Candidate[] {
       apply: canRise
         ? (p) => editCharacter(p, (c) => { c.s[i] = [phase + 1, 0, ...averageLines(e, kind, lines, phase, option)]; })
         : undefined,
+    });
+  });
+
+  SCROLL_SLOTS.forEach((i) => {
+    const x = h.bad.includes(i) ? undefined : bestScroll(scrollOffers(st, i));
+    if (!x) return;
+    add({
+      id: `s${i}-${x.grade}-${st.s[i].join('.')}`, kind: '주문서', gainKind: 'infusion', tag: '확정', name: `${SLOTS[i][0]}에 ${x.grade}등급 주문서`, gain: x.gain, cost: x.cost,
+      tip: `${x.phase}위상, 페온 포함. 지금 옵션과 위상은 사라짐`,
+      apply: (p) => editCharacter(p, (c) => { c.s[i] = [x.phase, 0, ...x.lines]; }),
     });
   });
 

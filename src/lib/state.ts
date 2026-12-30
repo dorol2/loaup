@@ -1,4 +1,4 @@
-import { ENV_FIELDS } from './data';
+import { ENV_FIELDS, SCROLL_PHEON, SCROLL_PRICE } from './data';
 import { guessStat, isGuessedStat } from './power';
 import { MATERIAL_PRICE } from './refine';
 import * as store from './store';
@@ -34,7 +34,7 @@ const sample = (): AppState => ({
   budget: 1000000,
   gtype: 'a',
   gmod: '0',
-  c: { slot: 4, p: 8, l0: 8, l1: 7, l2: 20, price: 300000 },
+  sc: { price: { ...SCROLL_PRICE }, pheon: SCROLL_PHEON },
   h: demoCharacter(),
   mat: { price: [...MATERIAL_PRICE], own: MATERIAL_PRICE.map(() => 0) },
   coef: 3,
@@ -85,6 +85,7 @@ export function loadState(): AppState {
   const st = saved?.v === 1 ? saved : sample();
   st.h = { ...demoCharacter(), ...st.h };
   st.mat ??= sample().mat;
+  st.sc ??= sample().sc;
   st.base ??= characterOf(st);
   // 예전 기본값으로 저장된 스킬 위력 가치와 힘·민첩·지능을 한 번만 지금 기준으로 바꾼다
   if (st.coef !== 3) {
