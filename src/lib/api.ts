@@ -332,10 +332,11 @@ const SCROLL_NAME = '마력 주입 주문서';
 
 /** 마력 주입 주문서 18종의 시세(scrollKey별). 못 찾은 것은 빠진다 */
 export const fetchScrolls = (key: string, force: boolean) =>
-  cached<Record<string, number>>('scroll', PRICE_TTL, force, async () => {
+  cached<Record<string, number>>('scroll2', PRICE_TTL, force, async () => {
     const out: Record<string, number> = {};
     const read = async (code: number) => {
-      for (const page of [1, 2, 3]) {
+      // 남은 거래 횟수(0~2회)마다 따로 나와 최대 18종 × 3줄이다
+      for (const page of [1, 2, 3, 4, 5, 6]) {
         const items = await searchMarket(key, code, SCROLL_NAME, page);
         for (const x of items) {
           const m = x.Name.match(/^(\d)등급 (\S+) 마력 주입 주문서$/);
