@@ -52,7 +52,7 @@ export function PriceHistory({ name, now }: { name: string; now: number }) {
             </>
           ) : (
             <>
-              <thead><tr><th>시각</th><th>최저가</th><th>앞 시간보다</th></tr></thead>
+              <thead><tr><th>시각</th><th>최저가</th><th>앞 기록보다</th></tr></thead>
               <tbody>
                 {hourRows(data).map((x) => (
                   <tr key={x.t}><td>{dayText(kstDay(x.t))} {kstHour(x.t)}시</td><td><b>{price(x.price)}</b></td><td><Change v={x.change} /></td></tr>

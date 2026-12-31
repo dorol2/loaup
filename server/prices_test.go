@@ -158,7 +158,7 @@ func TestCollectAndHistory(t *testing.T) {
 	f, m, writes := collecting(t)
 	w := f.do("POST", "/collect", "", token)
 	// 재료 8 + 주문서 18 + 보석 12 + 각인서 2
-	if want := `{"slot":"2026-12-31 10:00","saved":40,"filled":3}`; strings.TrimSpace(w.Body.String()) != want {
+	if want := `{"slot":"2026-12-31 10:00","saved":40,"filled":3,"noted":0}`; strings.TrimSpace(w.Body.String()) != want {
 		t.Fatal(w.Code, w.Body)
 	}
 	if n := f.calls.Load(); n != 18 { // 분류 1 + 재료 5 + 주문서 6 + 보석 2 + 각인서 1 + 과거 3
@@ -221,7 +221,7 @@ func TestDailyWritesStayFree(t *testing.T) {
 		f.advance(10 * time.Minute)
 	}
 	// 실제로는 80개쯤을 저장한다. 최대 개수에서도 하루 무료 한도 2만 번 안이어야 한다
-	if perItem := float64(*writes) / 40; perItem > 20000.0/maxItems {
+	if perItem := float64(*writes) / 40; perItem*maxItems+notePerRun*144 > 20000 {
 		t.Fatalf("물건 하나에 하루 %.0f번 쓴다", perItem)
 	}
 }
@@ -238,6 +238,51 @@ func TestPartialCollectIsRetried(t *testing.T) {
 	m.fail = ""
 	if w := f.do("POST", "/collect", "", token); w.Code != 200 || !strings.Contains(w.Body.String(), `"saved":40`) {
 		t.Fatal("다시 부르면 마저 저장해야 한다", w.Code, w.Body)
+	}
+}
+
+func TestSearchesAreSaved(t *testing.T) {
+	f, m, writes := collecting(t)
+	search := func(name string) {
+		if w := f.do("POST", "/markets/items", `{"Sort":"GRADE","CategoryCode":1,"ItemName":"`+name+`","PageNo":1,"SortCondition":"DESC"}`); w.Code != 200 {
+			t.Fatal(w.Code)
+		}
+	}
+	search("생명의") // 파괴석·수호석은 원래 모으는 물건, 물약만 새 기록이다
+	m.price = 150
+	search("생명의") // 캐시에서 준 값은 다시 기록하지 않는다
+	if *writes != 0 {
+		t.Fatal("검색 응답 중에 저장소에 썼다")
+	}
+	if w := f.do("POST", "/collect", "", token); !strings.Contains(w.Body.String(), `"noted":1`) {
+		t.Fatal(w.Body)
+	}
+	if h := f.history("생명의 물약"); len(h.Hours) != 1 || h.Hours[0].Price != 100 {
+		t.Fatal(h)
+	}
+	f.advance(10 * time.Minute)
+	if w := f.do("POST", "/collect", "", token); !strings.Contains(w.Body.String(), `"noted":0`) {
+		t.Fatal("한 번 저장한 검색을 또 저장했다", w.Body)
+	}
+	if w := f.do("GET", "/prices", ""); !strings.Contains(w.Body.String(), "생명의 물약") {
+		t.Fatal(w.Body)
+	}
+
+	// 누가 검색을 퍼부어도 한 번에 저장하는 양은 정해져 있다
+	for i := range 400 {
+		f.proxy.prices.Note([]byte(fmt.Sprintf(`{"Items":[{"Id":%d,"Name":"물건 %d","CurrentMinPrice":5}]}`, i, i)))
+	}
+	if n := len(f.proxy.prices.notes); n != maxNotes {
+		t.Fatal(n)
+	}
+	f.advance(10 * time.Minute)
+	before := *writes
+	f.do("POST", "/collect", "", token)
+	if n := *writes - before; n > 40+notePerRun+5 { // 과거 채우기 3, 목록 2
+		t.Fatal("쓰기", n)
+	}
+	if n := len(f.proxy.prices.notes); n != maxNotes-notePerRun {
+		t.Fatal(n)
 	}
 }
 

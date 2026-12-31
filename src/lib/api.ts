@@ -257,11 +257,11 @@ export async function searchItems(key: string, codes: number[], name: string, so
 // ---- 저장한 시세 (중계 서버) ----
 export interface PriceHistory { hours: { t: number; p: number }[]; days: { d: string; p: number }[] }
 
-/** 시세를 모으고 있는 물건 이름. 서버가 없거나 아직 모으지 않으면 빈 목록이다 */
+/** 시세 기록이 있는 물건 이름. 서버가 없거나 아직 모으지 않으면 빈 목록이다 */
 export async function fetchTracked(): Promise<string[]> {
   if (!PROXY) return [];
   try {
-    return (await cached<string[]>('tracked', 60 * 60_000, false, async () => (await call<{ name: string }[]>('', '/prices')).map((x) => x.name))).data;
+    return (await cached<string[]>('tracked', PRICE_TTL, false, async () => (await call<{ name: string }[]>('', '/prices')).map((x) => x.name))).data;
   } catch {
     return [];
   }

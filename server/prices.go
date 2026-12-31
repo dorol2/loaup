@@ -18,9 +18,13 @@ import (
 /*
 시세 기록. Cloud Scheduler가 10분마다 /collect를 부른다.
 
-	meta/items            저장 중인 물건 목록(JSON)
+	meta/items            10분마다 모으는 물건 목록(JSON)
+	meta/seen             방문자가 검색해서 기록이 남은 물건 목록(JSON)
 	prices/{이름}_{날짜}   그날의 10분 단위 최저가 min.t0930, 최근 거래가 recent.t0930
 	daily/{이름}_{연도}    날짜별 평균 거래가 avg.d0131
+
+방문자가 거래소를 검색하면 그 결과도 메모리에 모아 뒀다가 다음 수집 때 함께 저장한다.
+응답이 느려지지 않고, 하루에 쓰는 양도 정해 둘 수 있다. 서버가 그 전에 꺼지면 사라진다.
 
 물건별·날짜별로 묶어 두어 7일치 그래프를 문서 10개 안쪽으로 읽는다.
 */
@@ -28,9 +32,14 @@ import (
 const (
 	slotEvery   = 10 * time.Minute
 	hourlyDays  = 7
-	fillPerRun  = 3                // 과거 시세 채우기는 한 번에 몇 개씩만 해서 방문자 몫을 남긴다
-	maxItems    = 110              // 하루 쓰기가 Firestore 무료 한도(2만 번)를 넘지 않게 막는다
+	fillPerRun  = 3  // 과거 시세 채우기는 한 번에 몇 개씩만 해서 방문자 몫을 남긴다
+	notePerRun  = 30 // 검색 결과는 한 번에 이만큼만 저장한다. 누가 검색을 반복해도 하루 4,320번이다
+	maxNotes    = 300
+	maxSeen     = 500
+	seenDoc     = "meta/seen"
+	maxItems    = 90               // 하루 쓰기가 Firestore 무료 한도(2만 번)를 넘지 않게 막는다
 	priceTTL    = 30 * time.Minute // 하루 읽기가 무료 한도(5만 번)를 넘지 않게 한다
+	listTTL     = 5 * time.Minute
 	itemsDoc    = "meta/items"
 	pageSize    = 10
 	collectTime = 25 * time.Second
@@ -80,12 +89,25 @@ type Collector struct {
 
 	mu   sync.Mutex
 	done time.Time // 마지막으로 끝낸 시각 칸
+
+	noteMu sync.Mutex
+	notes  map[string]note // 방문자가 검색한 물건의 마지막 값
+
+	listMu    sync.Mutex
+	list      []Item // 기록이 있는 물건 전체
+	listUntil time.Time
+}
+
+type note struct {
+	quote
+	slot time.Time
 }
 
 type report struct {
 	Slot   string `json:"slot"`
 	Saved  int    `json:"saved"`
 	Filled int    `json:"filled"`
+	Noted  int    `json:"noted"` // 방문자가 검색한 물건 중 저장한 수
 	Skip   bool   `json:"skip,omitempty"`
 }
 
@@ -133,15 +155,7 @@ func (c *Collector) Run(ctx context.Context) (report, error) {
 		if items[i] != q.Item {
 			items[i], changed = q.Item, true
 		}
-		num := map[string]map[string]float64{}
-		if q.min > 0 {
-			num["min"] = map[string]float64{slotKey(slot): q.min}
-		}
-		if q.recent > 0 {
-			num["recent"] = map[string]float64{slotKey(slot): q.recent}
-		}
-		if len(num) > 0 {
-			docs[pricePath(q.Name, slot)] = Doc{Num: num}
+		if addSlot(docs, q, slot) {
 			r.Saved++
 		}
 		// 전일 평균은 하루에 한 번만 바뀐다. 쓰기를 아끼려고 매시 정각에만 덮어쓴다
@@ -166,13 +180,108 @@ func (c *Collector) Run(ctx context.Context) (report, error) {
 		text, _ := json.Marshal(items)
 		docs[itemsDoc] = Doc{Text: string(text)}
 	}
+	noted, err := c.addNotes(ctx, docs)
+	if err != nil {
+		slog.Warn("검색 기록은 다음에 저장합니다", "error", err)
+	}
 	if err := c.store.Merge(ctx, docs); err != nil {
 		return r, err
 	}
+	r.Noted = len(noted)
+	c.forget(noted)
 	if readErr == nil {
 		c.done = slot
 	}
 	return r, readErr
+}
+
+func addSlot(docs map[string]Doc, q quote, slot time.Time) bool {
+	num := map[string]map[string]float64{}
+	if q.min > 0 {
+		num["min"] = map[string]float64{slotKey(slot): q.min}
+	}
+	if q.recent > 0 {
+		num["recent"] = map[string]float64{slotKey(slot): q.recent}
+	}
+	if len(num) == 0 {
+		return false
+	}
+	docs[pricePath(q.Name, slot)] = Doc{Num: num}
+	return true
+}
+
+func watched(name string) bool {
+	return slices.ContainsFunc(watches, func(x watch) bool { return x.name.MatchString(name) })
+}
+
+// Note는 방문자가 검색해서 공식 API에서 막 받은 결과를 기억해 둔다. 10분마다 모으는 물건은 이미 기록이 있어 뺀다.
+func (c *Collector) Note(raw []byte) {
+	var res marketPage
+	if json.Unmarshal(raw, &res) != nil {
+		return
+	}
+	slot := c.now().In(kst).Truncate(slotEvery)
+	c.noteMu.Lock()
+	defer c.noteMu.Unlock()
+	if c.notes == nil {
+		c.notes = map[string]note{}
+	}
+	for _, q := range res.quotes("검색") {
+		if q.min <= 0 || watched(q.Name) {
+			continue
+		}
+		if _, ok := c.notes[q.Name]; ok || len(c.notes) < maxNotes {
+			c.notes[q.Name] = note{q, slot}
+		}
+	}
+}
+
+// addNotes는 기억해 둔 검색 결과를 저장할 문서에 더한다. 저장에 성공하면 forget으로 지운다.
+func (c *Collector) addNotes(ctx context.Context, docs map[string]Doc) ([]note, error) {
+	c.noteMu.Lock()
+	var pick []note
+	for _, n := range c.notes {
+		if len(pick) == notePerRun {
+			break
+		}
+		pick = append(pick, n)
+	}
+	c.noteMu.Unlock()
+	if len(pick) == 0 {
+		return nil, nil
+	}
+	seen, err := c.load(ctx, seenDoc)
+	if err != nil {
+		return nil, err
+	}
+	changed := false
+	out := pick[:0]
+	for _, n := range pick {
+		i := slices.IndexFunc(seen, func(x Item) bool { return x.Name == n.Name })
+		if i < 0 && len(seen) < maxSeen {
+			seen, changed = append(seen, n.Item), true
+			i = len(seen) - 1
+		}
+		if i >= 0 {
+			addSlot(docs, n.quote, n.slot)
+		}
+		out = append(out, n) // 목록이 꽉 차 저장하지 못한 것도 잊는다
+	}
+	if changed {
+		text, _ := json.Marshal(seen)
+		docs[seenDoc] = Doc{Text: string(text)}
+	}
+	return out, nil
+}
+
+func (c *Collector) forget(saved []note) {
+	c.noteMu.Lock()
+	defer c.noteMu.Unlock()
+	for _, n := range saved {
+		if c.notes[n.Name] == n { // 그사이 새로 검색한 값은 남긴다
+			delete(c.notes, n.Name)
+		}
+	}
 }
 
 func addDaily(docs map[string]Doc, name string, day time.Time, avg float64) {
@@ -183,14 +292,35 @@ func addDaily(docs map[string]Doc, name string, day time.Time, avg float64) {
 	docs[path].Num["avg"][dayKey(day)] = avg
 }
 
-// Items는 저장 중인 물건 목록이다.
-func (c *Collector) Items(ctx context.Context) ([]Item, error) {
-	docs, err := c.store.Get(ctx, itemsDoc)
+// Items는 10분마다 모으는 물건 목록이다.
+func (c *Collector) Items(ctx context.Context) ([]Item, error) { return c.load(ctx, itemsDoc) }
+
+// All은 기록이 있는 물건 전체다. 아무 이름이나 물어봐도 저장소를 읽지 않도록 잠시 기억해 둔다.
+func (c *Collector) All(ctx context.Context) ([]Item, error) {
+	c.listMu.Lock()
+	defer c.listMu.Unlock()
+	if c.now().Before(c.listUntil) {
+		return c.list, nil
+	}
+	items, err := c.load(ctx, itemsDoc)
+	if err != nil {
+		return nil, err
+	}
+	seen, err := c.load(ctx, seenDoc)
+	if err != nil {
+		return nil, err
+	}
+	c.list, c.listUntil = append(items, seen...), c.now().Add(listTTL)
+	return c.list, nil
+}
+
+func (c *Collector) load(ctx context.Context, path string) ([]Item, error) {
+	docs, err := c.store.Get(ctx, path)
 	if err != nil {
 		return nil, err
 	}
 	items := []Item{}
-	if text := docs[itemsDoc].Text; text != "" {
+	if text := docs[path].Text; text != "" {
 		err = json.Unmarshal([]byte(text), &items)
 	}
 	return items, err
@@ -253,28 +383,13 @@ func (c *Collector) search(ctx context.Context, w watch, code int) ([]quote, err
 		if err != nil {
 			return out, err
 		}
-		var res struct {
-			TotalCount int
-			Items      []struct {
-				ID                                         int64 `json:"Id"`
-				Name, Grade, Icon                          string
-				BundleCount                                int
-				YDayAvgPrice, RecentPrice, CurrentMinPrice float64
-			}
-		}
+		var res marketPage
 		if err := json.Unmarshal(raw, &res); err != nil {
 			return out, err
 		}
-		for _, x := range res.Items {
-			if !w.name.MatchString(x.Name) || strings.Contains(x.Name, "/") {
-				continue
-			}
-			q := quote{Item{ID: x.ID, Name: x.Name, Group: w.group, Grade: x.Grade, Icon: x.Icon, Bundle: max(x.BundleCount, 1)}, x.CurrentMinPrice, x.RecentPrice, x.YDayAvgPrice}
-			if i := slices.IndexFunc(out, func(o quote) bool { return o.Name == q.Name }); i >= 0 {
-				// 남은 거래 횟수만 다른 같은 물건은 싼 쪽을 쓴다
-				out[i].min, out[i].recent, out[i].avg = lower(out[i].min, q.min), lower(out[i].recent, q.recent), lower(out[i].avg, q.avg)
-			} else {
-				out = append(out, q)
+		for _, q := range res.quotes(w.group) {
+			if w.name.MatchString(q.Name) {
+				out = merge(out, q)
 			}
 		}
 		if len(res.Items) < pageSize || page*pageSize >= res.TotalCount {
@@ -282,6 +397,36 @@ func (c *Collector) search(ctx context.Context, w watch, code int) ([]quote, err
 		}
 	}
 	return out, nil
+}
+
+type marketPage struct {
+	TotalCount int
+	Items      []struct {
+		ID                                         int64 `json:"Id"`
+		Name, Grade, Icon                          string
+		BundleCount                                int
+		YDayAvgPrice, RecentPrice, CurrentMinPrice float64
+	}
+}
+
+func (m marketPage) quotes(group string) (out []quote) {
+	for _, x := range m.Items {
+		if x.Name == "" || strings.Contains(x.Name, "/") { // 문서 이름에 쓸 수 없다
+			continue
+		}
+		out = merge(out, quote{Item{ID: x.ID, Name: x.Name, Group: group, Grade: x.Grade, Icon: x.Icon, Bundle: max(x.BundleCount, 1)}, x.CurrentMinPrice, x.RecentPrice, x.YDayAvgPrice})
+	}
+	return out
+}
+
+// merge는 남은 거래 횟수만 다른 같은 물건을 싼 쪽으로 합친다.
+func merge(out []quote, q quote) []quote {
+	i := slices.IndexFunc(out, func(o quote) bool { return o.Name == q.Name })
+	if i < 0 {
+		return append(out, q)
+	}
+	out[i].min, out[i].recent, out[i].avg = lower(out[i].min, q.min), lower(out[i].recent, q.recent), lower(out[i].avg, q.avg)
+	return out
 }
 
 // lower는 0(매물이나 거래 없음)을 빼고 작은 값을 고른다.
@@ -346,7 +491,7 @@ type history struct {
 
 // History는 그래프에 쓸 기록이다. 저장하지 않는 물건이면 ok가 false다.
 func (c *Collector) History(ctx context.Context, name string) (h history, ok bool, err error) {
-	items, err := c.Items(ctx)
+	items, err := c.All(ctx)
 	if err != nil {
 		return h, false, err
 	}
@@ -429,8 +574,8 @@ func (p *Proxy) collect(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *Proxy) priceList(w http.ResponseWriter, r *http.Request) {
-	p.respond(w, r, "prices", priceTTL, func(ctx context.Context) ([]byte, error) {
-		items, err := p.prices.Items(ctx)
+	p.respond(w, r, "prices", listTTL, func(ctx context.Context) ([]byte, error) {
+		items, err := p.prices.All(ctx)
 		if err != nil {
 			slog.Error("시세 목록을 읽지 못했습니다", "error", err)
 			return nil, err
@@ -441,8 +586,7 @@ func (p *Proxy) priceList(w http.ResponseWriter, r *http.Request) {
 
 func (p *Proxy) priceHistory(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
-	// 저장하는 이름의 모양이 아니면 저장소를 읽지 않는다
-	if len(name) > 100 || !slices.ContainsFunc(watches, func(x watch) bool { return x.name.MatchString(name) }) {
+	if known, err := p.prices.All(r.Context()); err == nil && !slices.ContainsFunc(known, func(x Item) bool { return x.Name == name }) {
 		http.NotFound(w, r)
 		return
 	}

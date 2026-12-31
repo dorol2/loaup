@@ -173,7 +173,13 @@ func (p *Proxy) marketItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body, _ := json.Marshal(q) // 정해진 항목만 다시 써서 보낸다. 캐시 키로도 쓴다
-	p.serve(w, r, "/markets/items", body, marketTTL)
+	p.respond(w, r, "/markets/items "+string(body), marketTTL, func(ctx context.Context) ([]byte, error) {
+		raw, err := p.callUpstream(ctx, "/markets/items", body)
+		if err == nil && p.prices != nil {
+			p.prices.Note(raw)
+		}
+		return raw, err
+	})
 }
 
 func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, path string, body []byte, ttl time.Duration) {
