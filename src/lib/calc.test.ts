@@ -6,6 +6,7 @@ import { guessStat, infusionRatio, marginal, refineGain, refineRatio } from './p
 import { CORE_NAMES, corePower, gemSwap, parseCores } from './grid';
 import { GEAR, amount, gearGain, itemLevel, parseItemLevel, readGear } from './polish';
 import { toggleFavorite, visit } from './people';
+import { sortRows, type MarketRow } from './api';
 import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
 import { applyCandidate, calibrate, candidates, expectedPower, keepPlan, routeTo, scrollOffers, undoLast } from './recommend';
 import { refinePlan, refineRange } from './refine';
@@ -431,4 +432,10 @@ describe('연마 추천과 즐겨찾기', () => {
     expect(visit(list, '가')).toBe(list);
     expect(toggleFavorite(list, '가')[0]).toEqual({ name: '가', fav: false });
   });
+});
+
+it('거래소 전체 검색은 매물이 없는 것을 맨 뒤에 둔다', () => {
+  const row = (name: string, min: number, grade = '유물') => ({ name, min, grade, yesterday: min }) as MarketRow;
+  const names = (s: Parameters<typeof sortRows>[1]) => sortRows([row('가', 0), row('나', 30, '고대'), row('다', 10)], s).map((x) => x.name).join('');
+  expect([names('CURRENT_MIN_PRICE ASC'), names('CURRENT_MIN_PRICE DESC'), names('GRADE DESC')]).toEqual(['다나가', '나다가', '나가다']);
 });

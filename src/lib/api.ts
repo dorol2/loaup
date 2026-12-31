@@ -221,6 +221,47 @@ const searchMarket = async (key: string, category: number, name: string, page = 
 
 const categories = async (key: string) => (await call<{ Categories?: Category[] }>(key, '/markets/options')).Categories ?? [];
 
+// ---- 거래소 검색 ----
+export interface MarketRow { id: string; name: string; grade: string; icon: string; bundle: number; left: number | null; min: number; recent: number; yesterday: number }
+export interface MarketCategory { code: number; name: string; subs: { code: number; name: string }[] }
+export const MARKET_SORTS = [['CURRENT_MIN_PRICE ASC', '최저가 낮은 순'], ['CURRENT_MIN_PRICE DESC', '최저가 높은 순'], ['YDAY_AVG_PRICE DESC', '전일 평균 높은 순'], ['GRADE DESC', '등급 높은 순']] as const;
+export type MarketSort = (typeof MARKET_SORTS)[number][0];
+
+/** 분류는 패치 때만 바뀐다 */
+export const fetchCategories = async (key: string): Promise<MarketCategory[]> =>
+  (await cached<MarketCategory[]>('cats', 24 * 60 * 60_000, false, async () =>
+    (await categories(key)).map((x) => ({ code: x.Code, name: x.CodeName ?? '', subs: (x.Subs ?? []).map((s) => ({ code: s.Code, name: s.CodeName ?? '' })) })),
+  )).data;
+
+interface RawMarketRow extends MarketItem { Id?: number; Icon?: string; YDayAvgPrice?: number; TradeRemainCount?: number | null }
+
+const marketRow = (x: RawMarketRow): MarketRow => ({
+  id: `${x.Id ?? x.Name}-${x.Grade}-${x.TradeRemainCount}`, name: x.Name, grade: x.Grade ?? '', icon: /^https:\/\/cdn-lostark\.game\.onstove\.com\//.test(x.Icon ?? '') ? x.Icon! : '',
+  bundle: x.BundleCount || 1, left: x.TradeRemainCount ?? null, min: x.CurrentMinPrice ?? 0, recent: x.RecentPrice ?? 0, yesterday: x.YDayAvgPrice ?? 0,
+});
+
+/**
+ * 거래소 검색. 분류가 여럿이면(전체) 분류마다 첫 쪽만 찾아 합친다. API는 분류 없이 검색할 수 없다.
+ * more는 다음 쪽이 있거나, 전체 검색에서 다 담지 못한 결과가 있다는 뜻이다
+ */
+export async function searchItems(key: string, codes: number[], name: string, sort: MarketSort, page: number): Promise<{ rows: MarketRow[]; total: number; more: boolean }> {
+  const [Sort, SortCondition] = sort.split(' ');
+  const found = await Promise.all(codes.map((CategoryCode) =>
+    call<{ TotalCount?: number; Items?: RawMarketRow[] } | null>(key, '/markets/items', { Sort, CategoryCode, ItemName: name, PageNo: page, SortCondition })));
+  const rows = found.flatMap((r) => (r?.Items ?? []).map(marketRow));
+  if (codes.length > 1) sortRows(rows, sort);
+  const total = found.reduce((n, r) => n + (r?.TotalCount ?? r?.Items?.length ?? 0), 0);
+  return { rows, total, more: codes.length > 1 ? total > rows.length : page * 10 < total && page < 10 };
+}
+
+const GRADES = ['일반', '고급', '희귀', '영웅', '전설', '유물', '고대', '에스더'];
+/** 매물이 없는 것(0골드)은 어느 순서에서도 맨 뒤에 둔다 */
+export function sortRows(rows: MarketRow[], sort: MarketSort) {
+  const value = (x: MarketRow) => (sort.startsWith('GRADE') ? GRADES.indexOf(x.grade) + 1 : sort.startsWith('YDAY') ? x.yesterday : x.min);
+  const sign = sort.endsWith('ASC') ? 1 : -1;
+  return rows.sort((a, b) => +!value(a) - +!value(b) || sign * (value(a) - value(b)));
+}
+
 interface CorePrice { price: number; bundle: number }
 
 /** 마력핵 [장신구, 보구] 시세 */

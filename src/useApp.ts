@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PROXY, applyCharacter, applyCorePrices, applyMaterials, applyScrolls, characterCache, fetchCharacter, fetchCorePrices, fetchMarket, fetchMaterials, fetchPowers, fetchRoster, fetchScrolls } from './lib/api';
+import { PROXY, applyCharacter, applyCorePrices, applyMaterials, applyScrolls, characterCache, fetchCharacter, fetchCorePrices, fetchMarket, fetchMaterials, fetchPowers, fetchRoster, fetchScrolls, fetchCategories, searchItems, type MarketSort } from './lib/api';
 import { clock } from './lib/format';
 import { isEdited, loadState, memoOf, withMemo } from './lib/state';
 import { loadPeople, savePeople, toggleFavorite, visit } from './lib/people';
@@ -152,6 +152,8 @@ export function useApp() {
   return {
     state, update, message, setMessage, busy, unread, roster, powers, powerNote, loadPowers, hasKey: !!key, canLoad: !!(key || PROXY), loadedName, saveKey, forgetKey, copyUnread,
     people, toggleFavorite: (name: string) => setPeople((list) => toggleFavorite(list, name)),
+    marketCategories: useCallback(() => fetchCategories(key), [key]),
+    searchMarket: (codes: number[], name: string, sort: MarketSort, page: number) => searchItems(key, codes, name, sort, page),
     loadCharacter: (name: string) => load(key, name, true),
     loadPrices: (force = true) => load(key, null, force),
   };

@@ -60,7 +60,7 @@ h1 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.15; overflow-wrap: anyw
 #gain b, .bar .live b { font-size: 22px; color: var(--accent); }
 .bar .live { font-size: 16px; color: var(--accent); font-weight: 600; }
 #gain { color: var(--accent); font-weight: 600; margin-left: 12px; }
-.tabs { padding: 0 max(4vw, 16px); margin-top: 12px; border-bottom: 1px solid var(--line); }
+.tabs { padding: 12px max(4vw, 16px) 0; background: var(--tint); border-bottom: 1px solid var(--line); }
 .tabs .in { display: flex; gap: clamp(14px, 3vw, 32px); overflow-x: auto; }
 .tabs a { flex: none; min-height: 46px; padding: 10px 2px; color: var(--soft); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; }
 .tabs a:hover { color: var(--ink); }
@@ -188,3 +188,27 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 #people button, #people button[aria-pressed] { border: 0; box-shadow: none; background: none; min-height: 40px; white-space: nowrap; }
 #people .star { padding: 0 4px 0 10px; color: var(--accent); }
 #people .who { padding: 0 12px 0 4px; }
+
+/* 왼쪽 메뉴 */
+.site { display: none; }
+@media (min-width: 1000px) {
+  .app { display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; }
+  .app > .top, .app > main { grid-column: 2; }
+  .top { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+  .tabs { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 0; height: 100vh; overflow-y: auto; margin: 0; padding: 24px 12px; border: 0; border-right: 1px solid var(--line); background: var(--tint); }
+  .site { display: block; padding: 0 12px 14px; font-weight: 700; }
+  .tabs .in { flex-direction: column; gap: 2px; overflow: visible; }
+  .tabs a { min-height: 44px; padding: 9px 12px; border: 0; border-radius: 6px; }
+  .tabs a:hover { background: #efedf3; }
+  .tabs [aria-current] { background: #e9e5f2; color: var(--ink); }
+}
+
+/* 거래소 검색 */
+.market { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) auto; gap: 14px; align-items: end; margin: 14px 0 10px; }
+.item { display: flex; align-items: center; gap: 10px; }
+.item img { flex: none; border-radius: 6px; background: #3a3646; }
+.pager { align-items: center; justify-content: center; }
+@media (max-width: 760px) {
+  .market { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .market label:first-child, .market button { grid-column: 1 / -1; }
+}

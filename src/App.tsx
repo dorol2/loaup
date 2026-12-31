@@ -7,8 +7,9 @@ import { CharacterStatus } from './components/CharacterStatus';
 import { EffectSummary } from './components/EffectSummary';
 import { GemCompare } from './components/GemCompare';
 import { GoalTable } from './components/GoalTable';
-import { Header, TABS, type Tab } from './components/Header';
+import { Header, Menu, TABS, type Tab } from './components/Header';
 import { InfusionDetail } from './components/InfusionDetail';
+import { MarketSearch } from './components/MarketSearch';
 import { Notes } from './components/Notes';
 import { OptionTables } from './components/OptionTables';
 import { Plan } from './components/Plan';
@@ -44,8 +45,9 @@ export function App() {
   const st = useDeferredValue(app.state);
   const { update } = app;
   return (
-    <>
+    <div className="app">
       <Header app={app} tab={tab} />
+      <Menu tab={tab} planned={app.state.h.plan.length} />
       {/* 고치는 중인 내용이 탭을 옮겨도 남도록 숨기기만 한다 */}
       <main hidden={tab !== 'me'}>
         <CharacterStatus app={app}>
@@ -79,12 +81,14 @@ export function App() {
         </main>
       )}
       {tab === 'roster' && <main><Roster app={app} /></main>}
+      {/* 다른 탭에 다녀와도 검색 결과가 남는다 */}
+      <main hidden={tab !== 'market'}><MarketSearch app={app} active={tab === 'market'} /></main>
       {tab === 'table' && (
         <main>
           <OptionTables env={marginal(st)} cp={st.h.cp} sup={st.h.sup} />
           <Notes />
         </main>
       )}
-    </>
+    </div>
   );
 }
