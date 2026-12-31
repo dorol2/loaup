@@ -177,8 +177,8 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 #spendrows small { display: block; color: var(--soft); font-size: 14px; line-height: 1.4; }
 #spendrows li > span:not(.icon) { text-align: right; }
 #spendrows .gain { font-weight: 600; }
-#spendmiss, #spendskip { margin-top: 14px; }
-#spendskip { padding-left: 12px; border-left: 3px solid var(--accent-light); font-size: 15px; }
+#spendmiss, .tell { margin-top: 14px; }
+.tell { padding-left: 12px; border-left: 3px solid var(--accent-light); font-size: 15px; }
 #buy ul { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 15px; }
 #buy li { display: inline-flex; align-items: center; gap: 7px; }
 #buy .icon { width: 28px; height: 28px; }

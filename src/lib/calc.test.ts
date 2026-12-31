@@ -679,6 +679,15 @@ describe('쓸 골드에 맞춘 조합', () => {
     expect([other.mat.own, other.mat.plenty]).toEqual([[0, 0, 0, 0, 0, 0, 0], []]);
     expect(withMemo(other, memoOf(a)).mat).toEqual(a.mat);
   });
+  it('골드가 많이 남으면 남는 골드와 다음으로 싼 것을 알려 준다', () => {
+    // 보석 하나만 남은 캐릭터
+    const last = { ...st, h: { ...st.h, nopol: true, bad: [0, 1, 2, 3, 4, 5, 6, 7], ref: st.h.ref.map(() => 25), eng: [], gem: [11], m: { gem: { 11: 1000000, 12: 5000000 }, book: {} } } };
+    const r = spend(last, 500000);
+    expect(r.rows).toEqual([]);
+    expect(r.left).toEqual({ gold: 500000, next: { name: '보석 1개 11→12레벨', cost: 1000000 } });
+    expect(spend(last, 5000000).left).toEqual({ gold: 4000000, next: undefined });
+    expect(spend(st, 1000000).left).toBeUndefined();
+  });
   it('골드가 없으면 빈 조합이다', () => expect(spend(st, 0)).toMatchObject({ rows: [], cost: 0, cp: 3000 }));
 });
 

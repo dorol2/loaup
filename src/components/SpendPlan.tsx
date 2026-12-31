@@ -65,6 +65,9 @@ export function SpendPlan({ st, input, update }: { st: AppState; input: AppState
   }, []);
   const asPower = input.seek === 'power';
   const gain = r.cp - cp;
+  const left = r.left && (r.left.next
+    ? <><b>{gold(r.left.gold)}</b>이 남습니다. 다음은 {r.left.next.name}이고 <b>{gold(r.left.next.cost)}</b>이 필요합니다.</>
+    : <><b>{gold(r.left.gold)}</b>이 남습니다. 골드를 더 써도 올릴 수 있는 것이 없습니다.</>);
   const picture = (item: string) => icons.get(item) ?? (/^\d+레벨$/.test(item) ? [...icons].find(([name]) => name.startsWith(item + ' '))?.[1] : undefined);
   return (
     <Section tint title="뭘 하면 좋을까">
@@ -108,8 +111,9 @@ export function SpendPlan({ st, input, update }: { st: AppState; input: AppState
                   </li>
                 ))}
               </ol>
+              {left && <p className="tell" id="spendleft">{left}</p>}
               {r.infusedOnly.length > 0 && (
-                <p id="spendskip"><b>{r.infusedOnly.join(', ')}</b> 주입은 나중에 주문서를 쓰면 헛돈이 됩니다. 주문서를 살 생각이면 건너뛰세요.</p>
+                <p className="tell" id="spendskip"><b>{r.infusedOnly.join(', ')}</b> 주입은 나중에 주문서를 쓰면 헛돈이 됩니다. 주문서를 살 생각이면 건너뛰세요.</p>
               )}
               {r.buy.length > 0 && (
                 <div id="buy">
@@ -120,7 +124,7 @@ export function SpendPlan({ st, input, update }: { st: AppState; input: AppState
               <p className="note">비용은 평균입니다. 보석과 연마에 쓸 장비는 살 것에 넣지 않았고, 아래 전체 후보에서 숨긴 것은 빼고 골랐습니다.</p>
             </>
           ) : (
-            <p id="spendsum" aria-live="polite">{power ? '할 수 있는 스펙업이 없습니다. 숨긴 방식을 켜거나 후보의 비용을 넣어 주세요.' : '이 골드로 할 수 있는 스펙업이 없습니다. 골드를 늘리거나 숨긴 방식을 켜 주세요.'}</p>
+            <p id="spendsum" aria-live="polite">{power ? '할 수 있는 스펙업이 없습니다. 숨긴 방식을 켜거나 후보의 비용을 넣어 주세요.' : r.left?.next ? <>이 골드로 할 수 있는 스펙업이 없습니다. 가장 싼 것은 {r.left.next.name}이고 <b>{gold(r.left.next.cost)}</b>이 필요합니다.</> : '이 골드로 할 수 있는 스펙업이 없습니다. 골드를 늘리거나 숨긴 방식을 켜 주세요.'}</p>
           )}
         </div>
       </div>

@@ -19,6 +19,7 @@ export interface Spend {
   saved: number; // 가진 재료로 아낀 골드
   cp: number;
   buy: { name: string; count: number }[]; // 거래소에서 살 것
+  left?: { gold: number; next?: { name: string; cost: number } }; // 골드가 많이 남을 때 남는 골드와, 그다음으로 싼 것
   reached: boolean; // 목표 전투력에 닿았는지. 쓸 골드로 찾을 때는 늘 참
   /** 주입만 고른 슬롯 가운데 주문서도 쓸 수 있는 곳. 나중에 주문서를 사면 이 주입은 헛돈이 된다 */
   infusedOnly: string[];
@@ -190,7 +191,7 @@ function replay(start: AppState, picked: Option[]) {
     rows: rows.map(({ key, parts, ...x }): SpendRow => parts.length < 2 ? x
       : key === '연마' ? { ...x, name: `연마 ${parts.length}부위`, detail: polished(parts) }
         : { ...x, name: x.name.replace('1개', `${parts.length}개`) }),
-    cost, worst, saved, cp: st.h.cp,
+    cost, worst, saved, cp: st.h.cp, end: st,
     buy: [
       ...[...goods].map(([name, n]) => ({ name, count: n })),
       ...[CORE.a, CORE.b, 0, 1, 2, 3, 4].filter((k) => bought[k] >= 0.5).map((k) => ({ name: OWN_NAMES[k], count: Math.ceil(bought[k] - 1e-6) })),
@@ -214,7 +215,7 @@ function views(start: AppState): AppState[] {
 }
 const worth = (st: AppState) => st.mat.own.reduce((s, n, k) => s + (isPlenty(st.mat, k) ? 0 : n * priceOf(st, k)), 0);
 
-function finish(start: AppState, { picked, ...done }: Tried, reached: boolean): Spend {
+function finish(start: AppState, { picked, end: _, ...done }: Tried, reached: boolean): Spend {
   const scrollable = new Set(candidates(start, { every: true, only: '주문서' }).filter((x) => x.kind === '주문서' && isReady(x)).map((x) => /^s(\d+)-/.exec(x.id)?.[1]));
   const infusedOnly = picked
     .filter(({ steps: [x] }) => x.kind === '마력 주입' && scrollable.has(/^m(\d+)-/.exec(x.id)?.[1]))
@@ -223,7 +224,14 @@ function finish(start: AppState, { picked, ...done }: Tried, reached: boolean): 
 }
 
 /** 쓸 골드 안에서 전투력이 가장 많이 오르는 조합 */
-export const spend = (start: AppState, budget: number): Spend => finish(start, within(start, budget), true);
+export function spend(start: AppState, budget: number): Spend {
+  const found = within(start, budget);
+  const gold = budget - found.cost;
+  const out = finish(start, found, true);
+  if (gold < Math.max(1, budget * 0.1)) return out;
+  const next = candidates(found.end).filter((x) => x.apply && isReady(x) && x.cost > gold).sort((a, b) => a.cost - b.cost)[0];
+  return { ...out, left: { gold, next: next && { name: next.name, cost: next.cost } } };
+}
 
 function within(start: AppState, budget: number): Tried {
   let top = tryNode(start, { cost: 0, value: 0 });
