@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { goalTable, infuseUntil, lineValue, triesToNextPhase } from './infusion';
-import { ENGRAVING_BASE, GEM_GAIN, GRADE_PROB, KIND_PROB, OPTION_NAMES, PHASE_STEP, SUPPORT_BASE, phaseNeed, phaseRates } from './data';
+import { ENGRAVING_BASE, GEM_GAIN, GRADE_PROB, KIND_PROB, OPTION_NAMES, PHASE_STEP, POLISH, SUPPORT_BASE, phaseNeed, phaseRates } from './data';
 import { effects } from './effects';
 import { guessStat, infusionRatio, marginal, refineGain, refineRatio } from './power';
 import { CORE_NAMES, corePower, gemSwap, parseCores } from './grid';
@@ -472,6 +472,14 @@ it('시세 그래프의 눈금과 끊긴 구간', () => {
   expect(dayTicks(at('2026-12-25T10:00'), at('2027-01-01T13:00'), 4).map(kstDay)).toEqual(['2026-12-26', '2026-12-29', '2027-01-01']);
 });
 
+it('연마 효과의 확률 합은 100%이고 수치는 커지는 순서다', () => {
+  for (const rows of Object.values(POLISH)) {
+    expect(rows.map((x) => x[0]).length).toBe(6);
+    expect(rows.reduce((a, x) => a + x[1], 0)).toBe(100);
+    for (const [, , v] of rows) expect([...v].sort((a, b) => a - b)).toEqual(v);
+  }
+});
+
 describe('연마 직접 고치기', () => {
   const all = (lv: number, g = '전설') => GEAR.map(() => ({ g, lv }));
   const st = { ...sampleGeared() };
@@ -495,9 +503,9 @@ describe('연마 직접 고치기', () => {
 
   it('고대 장비의 연마 효과를 읽고 고친다', () => {
     const line = (name: string, value: number, pct = false) => ({ src: '연마' as const, name, value, pct });
-    const [weapon] = readGear([{ type: '무기', grade: '고대', lv: 1815, polish: [line('무기 공격력', 0.6, true), line('생명력', 5000), line('극대화', 45)] }]);
-    expect(weapon!.fx).toEqual([5, -1, 6]);
-    expect(polishEffects([weapon]).map((x) => [x.name, x.value])).toEqual([['무기 공격력', 0.6], ['극대화', 45]]);
+    const [weapon] = readGear([{ type: '무기', grade: '고대', lv: 1815, polish: [line('무기 공격력', 0.6, true), line('최대 생명력', 1000), line('극대화', 45)] }]);
+    expect(weapon!.fx).toEqual([5, 33, 6]);
+    expect(polishEffects([weapon]).map((x) => [x.name, x.value])).toEqual([['무기 공격력', 0.6], ['최대 생명력', 1000], ['극대화', 45]]);
     expect(readGear([{ type: '무기', grade: '고대', lv: 1805 }])[0]!.fx).toEqual([null]);
     expect(gearLines({ g: '고대', lv: 1810, fx: [5] })).toEqual([5, -1]);
     expect(gearLines({ g: '유물', lv: 1800 })).toEqual([]);
@@ -506,7 +514,7 @@ describe('연마 직접 고치기', () => {
     const s2 = { ...st, h: { ...st.h, gear: st.h.gear.map((x, i) => (i ? x : now)) }, base: { ...st.base, gear: st.h.gear.map((x, i) => (i ? x : now)) } };
     const to = (fx: (number | null)[]) => expectedPower(s2, { ...characterOf(s2), gear: s2.h.gear.map((x, i) => (i ? x : { ...now, fx })) }).to;
     expect(to([5])).toBeCloseTo(6000 * 1.003, 6); // 무기 공격력 0.6%의 절반
-    expect(to([-1])).toBeCloseTo(6000, 6);
+    for (const id of [-1, 27, 34, 41]) expect(to([id])).toBeCloseTo(6000, 6); // 마나, 생명력, 무력화는 번뜩임이어도 그대로
   });
 });
 
@@ -535,10 +543,10 @@ describe('실제 고대 장비', () => {
     ]);
     expect(r[0]).toEqual({ g: '에스더', lv: 1865, b: 10, fx: [7, 7, 13, 7, 13] });
     expect(r[1]).toEqual({ g: '고대', lv: 1825, b: 3, fx: [18, 6, 6, 20, 10] });
-    expect(r[2]!.fx).toEqual([7, 7, 20, -1, 11]);
+    expect(r[2]!.fx).toEqual([7, 7, 20, 39, 11]);
     expect(r[at('투구')]).toEqual({ g: '고대', lv: 1820, fx: [7, 7, 18, 18] });
     expect(r[at('견갑')]!.fx).toEqual([7, 7, 12, 16]);
-    expect(r[at('귀걸이 1')]!.fx).toEqual([7, 7, 6, -1, 1]);
+    expect(r[at('귀걸이 1')]!.fx).toEqual([7, 7, 6, 25, 1]);
   });
   it('추가 효과는 그 장비의 능력치만 올린다', () => {
     const gear = GEAR.map(() => ({ g: '고대', lv: 1820 }));

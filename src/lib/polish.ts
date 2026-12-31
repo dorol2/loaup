@@ -76,11 +76,13 @@ export const lineOptions = (part: number, k: number) => POLISH[`${GEAR[part][1] 
 /** 특수 효과의 실제 이름은 부위와 역할에 따라 다르다 */
 export const lineName = (part: number, name: string, sup?: boolean) =>
   !name.startsWith('특수') ? name.replace(' %', '') : part < 2 || (part > 3 && part < 10) ? (sup ? '가호' : '극대화') : sup ? '성흔' : '숙련도';
+/** 전투력을 올리는 효과인지. 마나, 생명력, 무력화는 오른다는 근거를 찾지 못해 0으로 본다 */
+export const raisesPower = (name: string) => !/마나|생명력|무력화/.test(name);
 /** 연마 효과 한 줄의 전투력 % */
 export const polishLineGain = (env: Env, name: string, v: number) =>
-  name.startsWith('특수') ? v * SPECIAL_GAIN : name.startsWith('무기') ? v / 2 : name.startsWith('기본') ? (v / env.atk) * 100 : (v / env.stat) * 50;
+  !raisesPower(name) ? 0 : name.startsWith('특수') ? v * SPECIAL_GAIN : name.startsWith('무기') ? v / 2 : name.startsWith('기본') ? (v / env.atk) * 100 : (v / env.stat) * 50;
 
-/** 고대·에스더 장비에 붙은 줄. 단계 수만큼 있고, 새로 생긴 줄은 -1이다 */
+/** 고대·에스더 장비에 붙은 줄. 단계 수만큼 있고, 새로 생긴 줄은 아직 고르지 않은 -1이다 */
 export const gearLines = (g: PolishGear | null | undefined): (number | null)[] =>
   g && hasLines(g.g) ? Array.from({ length: Math.min(MAX_POLISH, Math.max(0, stageOf(g))) }, (_, k) => (g.fx && k in g.fx ? g.fx[k] : -1)) : [];
 
@@ -102,7 +104,6 @@ export function lineChange(env: Env, part: number, now: PolishGear | null | unde
 /** 읽은 연마 효과를 줄 번호로 바꾼다 */
 export const readLines = (part: number, lines: EffectLine[]): (number | null)[] =>
   lines.map((x, k) => {
-    if (/생명력|마나|무력화/.test(x.name)) return -1;
     const options = lineOptions(part, k);
     const i = options.findIndex(([name]) => (name.startsWith('특수') ? /극대화|숙련도|가호|성흔/.test(x.name) : name.replace(' %', '') === x.name && name.endsWith('%') === x.pct));
     const j = i < 0 ? -1 : options[i][2].findIndex((v) => Math.abs(v - x.value) < v * 0.02);

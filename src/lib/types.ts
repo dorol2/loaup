@@ -80,7 +80,7 @@ export interface EffectLine {
 
 /**
  * 장비 한 부위의 등급과 아이템 레벨. b는 추가 효과 "장비 기본 효과 +n%"의 n.
- * fx는 고대·에스더 장비의 연마 효과. 줄마다 polish.ts의 lineOptions에서 고른 것 * 7 + 수치 단계, 전투력과 무관하면 -1, 못 읽었으면 null
+ * fx는 고대·에스더 장비의 연마 효과. 줄마다 polish.ts의 lineOptions에서 고른 것 * 7 + 수치 단계, 아직 고르지 않았으면 -1, 못 읽었으면 null
  */
 export interface PolishGear { g: string; lv: number; b?: number; fx?: (number | null)[] }
 

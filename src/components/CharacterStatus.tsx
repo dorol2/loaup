@@ -32,7 +32,7 @@ function OptionLine({ id, label, value, sup, onPick }: { id: string; label: stri
 }
 const lineText = (part: number, k: number, id: number | null, sup?: boolean) => {
   if (id == null) return '못 읽음';
-  if (id < 0) return '그 외';
+  if (id < 0) return '고르지 않음';
   const [name, , v] = lineOptions(part, k)[Math.floor(id / LINE_STEPS)];
   return `${lineName(part, name, sup)} ${nf.format(v[id % LINE_STEPS])}${name.endsWith('%') ? '%' : ''}`;
 };
@@ -64,7 +64,7 @@ function PolishEdit({ part, value, sup, onPick }: { part: number; value: PolishG
           <div className="line" key={k}>
             <Select
               id={`d-pl-${part}-${k}`} aria-label={`${name} 연마 효과 ${k + 1}번째 줄`} value={kind}
-              options={[...(kind === -2 ? [[-2, '못 읽음'] as const] : []), ...options.map(([n], i) => [i, lineName(part, n, sup)] as const), [-1, '그 외'] as const]}
+              options={[...(kind === -2 ? [[-2, '못 읽음'] as const] : []), ...options.map(([n], i) => [i, lineName(part, n, sup)] as const), ...(kind === -1 ? [[-1, '고르지 않음'] as const] : [])]}
               onPick={(v) => +v > -2 && setLine(k, +v < 0 ? -1 : +v * LINE_STEPS + (kind < 0 ? 0 : id! % LINE_STEPS))}
             />
             {kind >= 0 && (
@@ -178,7 +178,7 @@ export function CharacterStatus({ app, children }: { app: AppModel; children: Re
             );
           })}
         </div>
-        {editing && <p className="note" style={{ marginTop: 8 }}>연마 효과 줄은 고대와 에스더 장비에만 있고, 단계 수만큼 고를 수 있습니다. 기본 효과 +n%는 일부 장비에만 붙는 추가 효과입니다. 게임 설명대로 그 장비의 능력치를 n% 올려 계산하지만, 실제 전투력으로 확인한 값은 아닙니다.</p>}
+        {editing && <p className="note" style={{ marginTop: 8 }}>연마 효과 줄은 고대와 에스더 장비에만 있고, 단계 수만큼 고를 수 있습니다. 최대 마나, 최대 생명력, 무력화 피해는 전투력에 0으로 계산합니다. 기본 효과 +n%는 일부 장비에만 붙는 추가 효과입니다. 게임 설명대로 그 장비의 능력치를 n% 올려 계산하지만, 실제 전투력으로 확인한 값은 아닙니다.</p>}
 
         <h3>마력 주입</h3>
         <div className={editing ? 'cells wide' : 'cells'} id="v-inf">

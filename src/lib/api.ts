@@ -69,7 +69,7 @@ export interface CharacterData {
 }
 
 /** 캐릭터 응답을 저장하는 이름. CharacterData의 모양이 바뀌면 숫자를 올린다 */
-export const characterCache = (name: string) => 'char9:' + name;
+export const characterCache = (name: string) => 'char10:' + name;
 
 export const fetchCharacter = (key: string, name: string, force: boolean) =>
   cached<CharacterData>(characterCache(name), CHARACTER_TTL, force, async () => {

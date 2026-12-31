@@ -10,7 +10,7 @@ export function EffectSummary({ st }: { st: AppState }) {
   const now = characterOf(st);
   // 줄마다 읽었거나 직접 고친 연마 효과가 있으면 그것으로, 아니면 불러온 합계로 계산한다
   const byLine = [now, st.base ?? now].some((c) => c.gear.some((g) => gearLines(g).some((x) => x != null && x >= 0)));
-  const lines = (c: Character) => (byLine ? [...st.h.fx.filter((x) => x.src !== '연마' || /생명력|마나|무력화/.test(x.name)), ...polishEffects(c.gear, c.sup)] : st.h.fx);
+  const lines = (c: Character) => (byLine ? [...st.h.fx.filter((x) => x.src !== '연마'), ...polishEffects(c.gear, c.sup)] : st.h.fx);
   const { rows, skipped } = effects(now, lines(now));
   const before = new Map(effects(st.base ?? now, lines(st.base ?? now)).rows.map((x) => [x.name + x.pct, x.total]));
   const show = (n: number, pct: boolean) => nf.format(+n.toFixed(2)) + (pct ? '%' : '');
