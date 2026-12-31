@@ -70,12 +70,12 @@ export function SpendPlan({ st, input, update }: { st: AppState; input: AppState
     : <><b>{gold(r.left.gold)}</b>이 남습니다. 골드를 더 써도 올릴 수 있는 것이 없습니다.</>);
   const picture = (item: string) => icons.get(item) ?? (/^\d+레벨$/.test(item) ? [...icons].find(([name]) => name.startsWith(item + ' '))?.[1] : undefined);
   return (
-    <Section tint title="뭘 하면 좋을까">
+    <Section tint quiet title="뭘 하면 좋을까">
       <div id="planner" aria-busy={st !== input}>
         <div className="ask">
           <div className="seg" role="group" aria-label="찾는 방법">
-            <button type="button" aria-pressed={!asPower} onClick={() => set({ seek: 'gold' })}>쓸 골드</button>
-            <button type="button" aria-pressed={asPower} onClick={() => set({ seek: 'power' })}>목표 전투력</button>
+            <button type="button" aria-pressed={!asPower} onClick={() => set({ seek: 'gold' })}>이 골드로 뭘 하면 좋을까</button>
+            <button type="button" aria-pressed={asPower} onClick={() => set({ seek: 'power' })}>목표 전투력까지</button>
           </div>
           <div className="line">
           {asPower

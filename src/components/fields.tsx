@@ -71,11 +71,12 @@ export function JobMark({ job }: { job: string }) {
 export const TAG_LABEL: Record<Tag, string> = { 확정: '확정', 천장: '평균 (천장 있음)', 확률: '평균 (천장 없음)', 드롭: '드롭' };
 export const TagMark = ({ tag }: { tag: Tag }) => <span className="tag" data-t={tag}>{TAG_LABEL[tag]}</span>;
 
-export function Section({ title, note, tint, children }: { title: string; note?: ReactNode; tint?: boolean; children: ReactNode }) {
+/** quiet면 제목을 화면에 그리지 않고 화면 낭독기에만 남긴다 */
+export function Section({ title, note, tint, quiet, children }: { title: string; quiet?: boolean; note?: ReactNode; tint?: boolean; children: ReactNode }) {
   return (
     <section className={tint ? 'band tint' : 'band'}>
       <div className="in">
-        <h2>{title}</h2>
+        <h2 className={quiet ? 'sr' : undefined}>{title}</h2>
         {note && <p className="note">{note}</p>}
         {children}
       </div>
