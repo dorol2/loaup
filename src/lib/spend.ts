@@ -1,5 +1,6 @@
 import { gold } from './format';
 import { applyCandidate, candidates, isReady, type Candidate } from './recommend';
+import { GEAR } from './polish';
 import { CORE, OWN_NAMES, isPlenty } from './refine';
 import type { AppState, Tag } from './types';
 
@@ -10,7 +11,7 @@ import type { AppState, Tag } from './types';
 interface Option { steps: Candidate[]; cost: number; value: number }
 interface Node { cost: number; value: number; prev?: Node; option?: Option }
 
-export interface SpendRow { name: string; tag: Tag; cost: number; points: number; detail?: string }
+export interface SpendRow { name: string; tag: Tag; cost: number; points: number; detail?: string; item: string } // item은 그림을 찾을 거래소 물건 이름
 export interface Spend {
   rows: SpendRow[];
   cost: number; // 가진 재료를 뺀 평균 비용
@@ -125,7 +126,8 @@ function polished(names: string[]): string {
     const m = /^(.*) 연마 .*→(\d+)단계$/.exec(n);
     if (m) ends.set(m[2], [...(ends.get(m[2]) ?? []), m[1]]);
   }
-  return [...ends].map(([to, parts]) => `${to}단계까지: ${parts.join(', ')}`).join(' / ');
+  const all = names.length === GEAR.length && ends.size === 1;
+  return [...ends].map(([to, parts]) => all ? `전 부위 ${to}단계까지` : `${to}단계까지: ${parts.join(', ')}`).join(' / ');
 }
 
 const priceOf = (st: AppState, k: number) =>
@@ -143,7 +145,7 @@ function replay(start: AppState, picked: Option[]) {
     const before = st.h.cp;
     const used = OWN_NAMES.map(() => 0);
     const had = OWN_NAMES.map(() => 0);
-    let sum = 0, kept = 0;
+    let sum = 0, kept = 0, picture = '';
     for (const step of steps) {
       const x = candidates(st, { every: true, only: step.kind }).find((c) => c.id === step.id && c.apply && isReady(c)) ?? step;
       x.use?.forEach((n, k) => {
@@ -156,6 +158,7 @@ function replay(start: AppState, picked: Option[]) {
       const scroll = /^(.*?)(?: \d)?에 (\d)등급 주문서$/.exec(x.name);
       const book = /^(.*) 유물 \d+→/.exec(x.name);
       const [item, n] = x.custom != null ? [''] : scroll ? [`${scroll[2]}등급 ${scroll[1]} 마력 주입 주문서`, 1] : book ? [`유물 ${book[1]} 각인서`, 5] : [''];
+      picture ||= item ?? '';
       if (item) goods.set(item, (goods.get(item) ?? 0) + n!);
       st = act(st, x);
       sum += x.cost;
@@ -168,7 +171,10 @@ function replay(start: AppState, picked: Option[]) {
     // 연마는 한 줄로, 보석은 같은 레벨끼리 모은다
     const key = custom != null ? '' : kind === '연마' ? '연마' : kind === '보석' ? name : '';
     const same = key && rows.find((x) => x.key === key);
-    const row = same || { key, name, tag, cost: 0, points: 0, parts: [] };
+    const level = kind === '보석' ? /→(\d+)레벨/.exec(name)?.[1] : '';
+    const main = [CORE.a, CORE.b, 0, 1].find((k) => used[k]);
+    const item = custom != null ? '' : picture || (level ? `${level}레벨` : main != null ? OWN_NAMES[main] : '');
+    const row = same || { key, name, tag, item, cost: 0, points: 0, parts: [] };
     if (!same) rows.push(row);
     row.cost += sum;
     row.points += st.h.cp - before;
