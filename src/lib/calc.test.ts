@@ -10,7 +10,8 @@ import { toggleFavorite, visit } from './people';
 import { dayRows, dayTicks, hourRows, kstDay, priceTicks, segments, versusWeek } from './history';
 import { sortRows, type MarketRow } from './api';
 import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
-import { SCROLL_SLOTS, applyCandidate, bestScroll, choices, calibrate, candidates, expectedPower, keepPlan, routeTo, scrollOffers, undoLast } from './recommend';
+import { SCROLL_SLOTS, applyCandidate, bestScroll, grouped, calibrate, candidates, expectedPower, keepPlan, routeTo, scrollOffers, undoLast } from './recommend';
+import { spend } from './spend';
 import { refinePlan, refineRange } from './refine';
 import { characterOf, isEdited, loadState, memoOf, resetCharacter, withCharacter, withMemo } from './state';
 
@@ -158,15 +159,12 @@ describe('적용, 순서, 맞추기', () => {
     expect(low.length).toBeGreaterThan(0);
     expect(SCROLL_SLOTS.every((i) => !bestScroll(scrollOffers(st, i))?.drop)).toBe(true);
   });
-  it('같은 슬롯은 주입과 주문서 중 싼 쪽만 추천한다', () => {
-    const slots = (s: typeof st, kind: string) => choices(s).rows.filter((x) => x.kind === kind && x.cost > 0).map((x) => /^[ms](\d+)/.exec(x.id)![1]);
-    const both = (s: typeof st) => slots(s, '마력 주입').filter((i) => slots(s, '주문서').includes(i));
-    const priced = (k: number) => ({ ...st, e: { ...st.e, pa: st.e.pa * k, pb: st.e.pb * k, pc: st.e.pc * k } });
-    for (const k of [0.01, 0.3, 1, 5]) expect(both(priced(k))).toEqual([]);
-    expect(choices(priced(5)).scrolled.length).toBeGreaterThan(choices(priced(0.01)).scrolled.length);
-    // 확정(주문서)을 숨기면 주입은 그대로 남는다
-    const hidden = { ...st, h: { ...st.h, hide: ['확정' as const] } };
-    expect(slots(hidden, '마력 주입').length).toBe(8);
+  it('같은 슬롯의 주입과 주문서를 한 묶음으로 모은다', () => {
+    const groups = grouped(st);
+    expect(groups.flat().map((x) => x.id).sort()).toEqual(candidates(st).map((x) => x.id).sort());
+    const pairs = groups.filter((g) => g.length > 1);
+    expect(pairs.length).toBeGreaterThan(0);
+    for (const g of pairs) expect(new Set(g.map((x) => x.kind))).toEqual(new Set(['마력 주입', '주문서']));
   });
   it('주문서로 덮어쓸 슬롯에는 그 전에 돈을 쓰지 않는다', () => {
     const slot = (name: string) => /^(.*?)(?:에 \d등급 주문서| \d+→\d+위상)$/.exec(name)?.[1];
@@ -620,4 +618,34 @@ describe('거래소 즐겨찾기', () => {
     expect(refreshed(row('a'), [row('ab', 7), row('a', 9)]).min).toBe(9);
     expect(refreshed(row('a'), [row('ab', 7)])).toEqual({ ...row('a', 0) });
   });
+});
+
+describe('쓸 골드에 맞춘 조합', () => {
+  const rich = { ...st, mat: { ...st.mat, own: [50000, 50000, 500, 2000, 2000] } };
+  it('예산을 넘지 않고, 골드가 많을수록 더 오르며, 예산을 많이 남기지 않는다', () => {
+    for (const s of [st, rich]) {
+      let cp = s.h.cp;
+      for (const budget of [1000, 200000, 1000000, 5000000]) {
+        const r = spend(s, budget);
+        expect(r.cost).toBeLessThanOrEqual(budget + 1);
+        expect(r.cp).toBeGreaterThan(cp);
+        expect(r.rows.reduce((n, x) => n + x.cost, 0)).toBeCloseTo(r.cost, 3);
+        expect(s.h.cp + r.rows.reduce((n, x) => n + x.points, 0)).toBeCloseTo(r.cp, 6);
+        if (budget >= 200000) expect(r.cost).toBeGreaterThan(budget * 0.85);
+        cp = r.cp;
+      }
+    }
+  });
+  it('매번 가장 싼 것을 고르는 순서보다 비싸지 않다', () => {
+    for (const budget of [200000, 1000000, 5000000]) {
+      const r = spend(st, budget);
+      expect(r.cost).toBeLessThanOrEqual(routeTo(st, r.cp).cost + 1);
+    }
+  });
+  it('슬롯마다 한 번만 나온다', () => {
+    const slots = spend(st, 10000000).rows.flatMap((x) => /^(.*?)(?:에 \d등급 주문서.*| \d+→\d+위상)$/.exec(x.name)?.[1] ?? []);
+    expect(new Set(slots).size).toBe(slots.length);
+    expect(slots.length).toBeGreaterThan(3);
+  });
+  it('골드가 없으면 빈 조합이다', () => expect(spend(st, 0)).toMatchObject({ rows: [], cost: 0, cp: 3000 }));
 });

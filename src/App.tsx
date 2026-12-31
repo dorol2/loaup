@@ -19,6 +19,7 @@ import { RefineSettings } from './components/RefineSettings';
 import { Roster } from './components/Roster';
 import { RoutePlan } from './components/RoutePlan';
 import { ScrollCompare } from './components/ScrollCompare';
+import { SpendPlan } from './components/SpendPlan';
 import { Settings } from './components/Settings';
 import { marginal } from './lib/power';
 import { useApp } from './useApp';
@@ -59,6 +60,7 @@ export function App() {
       {tab === 'up' && (
         <main>
           <Plan st={app.state} update={update} />
+          <SpendPlan st={st} input={app.state} update={update} />
           <Candidates st={st} input={app.state} update={update} />
           <GemCompare st={st} update={update} />
           <PolishTable st={st} />

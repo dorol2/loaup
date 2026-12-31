@@ -132,6 +132,11 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 
 /* 전체 후보 */
 .candidates .act { width: 84px; }
+.candidates .slot td { width: auto; padding-bottom: 2px; border-bottom: 0; }
+.candidates .either td:first-child { padding-left: 16px; box-shadow: inset 3px 0 0 var(--line); }
+.candidates .pick { margin-right: 8px; color: var(--accent); font-size: 14px; }
+#spendsum, #spendskip { margin-top: 16px; }
+#spendskip + .note { margin-top: 8px; }
 .candidates td .note { font-size: 13px; }
 .candidates td:first-child { width: 42%; }
 .candidates input { max-width: 130px; margin-left: auto; display: block; text-align: right; }
@@ -172,6 +177,9 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
   .candidates td[data-l]::before { content: attr(data-l); display: block; font-size: 13px; color: var(--soft); }
   .candidates input { max-width: none; }
   .candidates .act { grid-column: 1 / -1; width: auto; }
+  .candidates .slot { display: block; padding-bottom: 0; border-bottom: 0; }
+  .candidates .either { padding-left: 12px; box-shadow: inset 3px 0 0 var(--line); }
+  .candidates .either td:first-child { padding-left: 0; box-shadow: none; }
   .candidates .act:empty { display: none; }
   .candidates .act button { width: 100%; }
   #charform { flex: 1 1 100%; }

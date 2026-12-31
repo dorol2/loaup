@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { gold, points, toPoints } from '../lib/format';
-import { TAGS, applyById, choices, isReady, type Candidate } from '../lib/recommend';
+import { TAGS, applyById, grouped, isReady, type Candidate } from '../lib/recommend';
 import type { AppState, Tag } from '../lib/types';
 import type { Update } from '../useApp';
 import { TAG_LABEL, NumberField, Section, Select, TagMark } from './fields';
@@ -12,7 +12,7 @@ const TAG_HELP: Record<Tag, string> = {
 };
 
 export function Candidates({ st, input, update }: { st: AppState; input: AppState; update: Update }) {
-  const { rows, scrolled } = useMemo(() => choices(st), [st]);
+  const groups = useMemo(() => grouped(st), [st]);
   const cp = st.h.cp;
   const setOverride = (x: Candidate, field: 'g' | 'c', v: number) =>
     update((s) => ({ ...s, h: { ...s.h, ov: { ...s.h.ov, [x.id]: { ...s.h.ov[x.id], [field]: v } } } }));
@@ -21,7 +21,7 @@ export function Candidates({ st, input, update }: { st: AppState; input: AppStat
   return (
     <Section
       title="전체 후보"
-      note="전투력 증가는 지금 전투력을 기준으로 오르는 점수입니다. 전투력 증가와 비용은 고칠 수 있고, 고친 값이 우선합니다. 게임의 아이템 비교 툴팁에 나오는 전투력 변화를 넣으면 가장 정확합니다. 값이 빈 항목은 순위에 들어가지 않습니다. 적용을 누르면 그 단계를 올린 상태로 다시 계산합니다."
+      note="전투력 증가는 지금 전투력을 기준으로 오르는 점수입니다. 전투력 증가와 비용은 고칠 수 있고, 고친 값이 우선합니다. 게임의 아이템 비교 툴팁에 나오는 전투력 변화를 넣으면 가장 정확합니다. 값이 빈 항목은 순위에 들어가지 않습니다. 주입과 주문서를 둘 다 할 수 있는 슬롯은 한데 묶고, 더 싼 쪽을 기준으로 줄을 세웁니다. 적용을 누르면 그 단계를 올린 상태로 다시 계산합니다."
     >
       <div className="filters" id="tags" role="group" aria-label="보여 줄 방식">
         {TAGS.map((t) => (
@@ -48,38 +48,47 @@ export function Candidates({ st, input, update }: { st: AppState; input: AppStat
         />
         <span>연마도 추천에 넣기 <small>같은 부위, 같은 등급의 장비가 있어야 할 수 있음</small></span>
       </label>
-      {scrolled.length > 0 && (
-        <p className="note" id="scrolled">
-          {scrolled.join(', ')}는 직접 주입보다 주문서가 싸서 주입을 후보에서 뺐습니다. 주입한 뒤 주문서를 쓰면 주입한 골드가 헛돈이 됩니다. 재료를 전부 살 때 기준이라, 귀속 재료가 많으면 마력 주입 탭에서 비교해 보세요.
-        </p>
-      )}
       <table className="candidates">
         <thead><tr><th>할 일</th><th>전투력 증가</th><th>평균 비용 (골드)</th><th>1점당 골드</th><th><span className="sr">적용</span></th></tr></thead>
         <tbody id="all">
-          {rows.map((x) => (
-            <tr key={x.id}>
-              <td><b>{x.name}</b> <TagMark tag={x.tag} /><br /><span className="note">{x.kind} · {isReady(x) ? x.source : '입력 필요'} · {x.tip}</span></td>
-              <td data-l="전투력">
-                {x.custom != null ? `+${points(cp, x.gain)}` : (
-                  <NumberField on="blur" aria-label={`${x.name} 전투력 증가`} id={`og-${x.id}`} value={x.gain ? +toPoints(cp, x.gain).toFixed(2) : null} onCommit={(v) => setOverride(x, 'g', (v / cp) * 100)} />
+          {groups.map((group) => {
+            const [low, high] = [group[0], group.at(-1)!];
+            // 주입으로 조금 올릴지 주문서로 크게 올릴지, 아니면 주문서가 싸고 더 오르는지
+            const label = (x: Candidate) => low === high ? ''
+              : low.gain >= high.gain ? (x === low ? '더 싸고 더 오름' : '')
+                : low.kind === '마력 주입' ? (x === low ? '조금만' : '크게') : '';
+            return (
+              <Fragment key={group[0].id}>
+                {group.length > 1 && (
+                  <tr className="slot"><td colSpan={5}><b>{group[0].name.replace(/ \d+→.*|에 \d등급.*/, '')} 마력 주입</b> <span className="note">주문서를 쓸 거면 주입보다 먼저 쓰세요. 주입한 뒤에 쓰면 주입한 골드가 헛돈이 됩니다.</span></td></tr>
                 )}
-              </td>
-              <td data-l="골드">
-                {x.custom != null ? gold(x.cost) : (
-                  <NumberField on="blur" aria-label={`${x.name} 비용`} id={`oc-${x.id}`} value={x.cost ? Math.round(x.cost) : null} onCommit={(v) => setOverride(x, 'c', v)} />
-                )}
-              </td>
-              <td data-l="1점당">
-                {isReady(x) ? <><b>{gold(x.cost / toPoints(cp, x.gain))}</b><br /><span className="note">10만 골드당 +{(1e5 / (x.cost / toPoints(cp, x.gain))).toFixed(1)}</span></> : '–'}
-                {x.custom != null && (
-                  <><br /><button type="button" onClick={() => update((s) => ({ ...s, h: { ...s.h, my: s.h.my.filter((_, i) => i !== x.custom) } }))}>삭제</button></>
-                )}
-              </td>
-              <td className="act">
-                {x.apply && isReady(x) && <button type="button" aria-label={`${x.name} 적용`} onClick={() => update((s) => applyById(s, x.id))}>적용</button>}
-              </td>
-            </tr>
-          ))}
+                {group.map((x) => (
+                    <tr key={x.id} className={group.length > 1 ? 'either' : undefined}>
+                      <td>{label(x) && <span className="pick">{label(x)}</span>}<b>{x.name}</b> <TagMark tag={x.tag} /><br /><span className="note">{x.kind} · {isReady(x) ? x.source : '입력 필요'} · {x.tip}</span></td>
+                      <td data-l="전투력">
+                        {x.custom != null ? `+${points(cp, x.gain)}` : (
+                          <NumberField on="blur" aria-label={`${x.name} 전투력 증가`} id={`og-${x.id}`} value={x.gain ? +toPoints(cp, x.gain).toFixed(2) : null} onCommit={(v) => setOverride(x, 'g', (v / cp) * 100)} />
+                        )}
+                      </td>
+                      <td data-l="골드">
+                        {x.custom != null ? gold(x.cost) : (
+                          <NumberField on="blur" aria-label={`${x.name} 비용`} id={`oc-${x.id}`} value={x.cost ? Math.round(x.cost) : null} onCommit={(v) => setOverride(x, 'c', v)} />
+                        )}
+                      </td>
+                      <td data-l="1점당">
+                        {isReady(x) ? <><b>{gold(x.cost / toPoints(cp, x.gain))}</b><br /><span className="note">10만 골드당 +{(1e5 / (x.cost / toPoints(cp, x.gain))).toFixed(1)}</span></> : '–'}
+                        {x.custom != null && (
+                          <><br /><button type="button" onClick={() => update((s) => ({ ...s, h: { ...s.h, my: s.h.my.filter((_, i) => i !== x.custom) } }))}>삭제</button></>
+                        )}
+                      </td>
+                      <td className="act">
+                        {x.apply && isReady(x) && <button type="button" aria-label={`${x.name} 적용`} onClick={() => update((s) => applyById(s, x.id))}>적용</button>}
+                      </td>
+                    </tr>
+                ))}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
       <CustomForm update={update} />

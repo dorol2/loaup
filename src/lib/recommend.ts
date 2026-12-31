@@ -80,8 +80,8 @@ export const bestScroll = (offers: ScrollOffer[]) =>
 /** 주문서를 썼을 때만큼의 전투력을 직접 주입으로 얻을 때 */
 export const directCost = (st: AppState, x: ScrollOffer) => infuseUntil(marginal(st), 'a', st.s[x.slot], x.phase, x.lines);
 
-/** 할 수 있는 스펙업 전체. 1%당 골드가 싼 순, 값이 빈 항목은 뒤로 */
-export function candidates(st: AppState): Candidate[] {
+/** 할 수 있는 스펙업 전체. 1%당 골드가 싼 순, 값이 빈 항목은 뒤로. every면 주문서를 가장 싼 등급만이 아니라 모두 넣는다 */
+export function candidates(st: AppState, every = false): Candidate[] {
   const { h } = st;
   const e = marginal(st);
   const out: Candidate[] = [];
@@ -92,7 +92,6 @@ export function candidates(st: AppState): Candidate[] {
     out.push({ ...x, gain: o.g || x.gain * (k || 1), cost: o.c || x.cost, source });
   };
 
-  const scrolls = st.s.map((_, i) => (SCROLL_SLOTS.includes(i) && !h.bad.includes(i) ? bestScroll(scrollOffers(st, i)) : undefined));
   st.s.forEach((s, i) => {
     if (h.bad.includes(i)) return;
     const [name, kind] = SLOTS[i];
@@ -114,10 +113,10 @@ export function candidates(st: AppState): Candidate[] {
     });
   });
 
-  SCROLL_SLOTS.forEach((i) => {
-    const x = scrolls[i];
-    if (!x) return;
-    add({
+  SCROLL_SLOTS.filter((i) => !h.bad.includes(i)).forEach((i) => {
+    const offers = scrollOffers(st, i);
+    const best = bestScroll(offers);
+    for (const x of every ? offers.filter((o) => !o.drop && isFinite(o.rate)) : best ? [best] : []) add({
       id: `s${i}-${x.grade}-${st.s[i].join('.')}`, kind: '주문서', gainKind: 'infusion', tag: '확정', name: `${SLOTS[i][0]}에 ${x.grade}등급 주문서`, gain: x.gain, cost: x.cost,
       tip: `${st.s[i][0]}위상 → ${x.phase}위상. 지금 옵션이 사라지는 손해를 뺀 값`,
       apply: (p) => editCharacter(p, (c) => { c.s[i] = [x.phase, 0, ...x.lines]; }),
@@ -194,30 +193,19 @@ export function candidates(st: AppState): Candidate[] {
 const infusionSlot = (x: Candidate) => /^[ms](\d+)-/.exec(x.id)?.[1];
 
 /**
- * 같은 슬롯에 주입하고 나중에 주문서를 쓰면 주입한 값이 헛돈이 된다. 그래서 슬롯마다 주문서만큼의 전투력을
- * 더 싸게 얻는 쪽 하나만 남긴다. scrolled는 주문서가 싸서 주입을 뺀 슬롯
+ * 순위를 지키면서 같은 슬롯의 주입과 주문서를 한 묶음으로 모은다. 주입하고 나중에 주문서를 쓰면
+ * 주입한 값이 헛돈이 되므로 나란히 놓고 비교해야 한다. 묶음 안에서는 비용이 적은 것부터
  */
-export function choices(st: AppState): { rows: Candidate[]; scrolled: string[] } {
-  const all = candidates(st);
-  const out = new Set<Candidate>();
-  const scrolled: string[] = [];
-  const tips = new Map<Candidate, string>();
-  SCROLL_SLOTS.forEach((i) => {
-    const infuse = all.find((x) => x.kind === '마력 주입' && infusionSlot(x) === String(i) && isReady(x));
-    const scroll = all.find((x) => x.kind === '주문서' && infusionSlot(x) === String(i) && isReady(x));
-    const offer = scroll && bestScroll(scrollOffers(st, i));
-    if (!infuse || !scroll || !offer) return;
-    const direct = directCost(st, offer).cost;
-    if (scroll.cost <= direct) {
-      out.add(infuse);
-      scrolled.push(SLOTS[i][0]);
-      tips.set(scroll, `${scroll.tip}. 직접 주입으로 이만큼 올리려면 평균 ${gold(direct)}`);
-    } else {
-      out.add(scroll);
-      tips.set(infuse, `${infuse.tip}. ${offer.grade}등급 주문서만큼 올리는 데 직접 주입 ${gold(direct)}, 주문서 ${gold(scroll.cost)}`);
-    }
-  });
-  return { rows: all.filter((x) => !out.has(x)).map((x) => (tips.has(x) ? { ...x, tip: tips.get(x)! } : x)), scrolled };
+export function grouped(st: AppState): Candidate[][] {
+  const groups = new Map<string, Candidate[]>();
+  for (const x of candidates(st)) {
+    const slot = isReady(x) && x.apply && infusionSlot(x);
+    const key = slot ? `slot${slot}` : x.id;
+    const offer = slot && x.kind === '주문서' && bestScroll(scrollOffers(st, +slot));
+    const y = offer ? { ...x, tip: `${x.tip}. 직접 주입으로 이만큼 올리려면 평균 ${gold(directCost(st, offer).cost)}` } : x;
+    groups.set(key, [...(groups.get(key) ?? []), y]);
+  }
+  return [...groups.values()].map((g) => g.sort((p, q) => (g.length > 1 ? p.cost - q.cost : 0)));
 }
 
 // ---- 적용과 되돌리기 ----
