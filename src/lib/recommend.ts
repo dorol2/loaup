@@ -1,7 +1,7 @@
 import { ENGRAVING_BASE, GEM_GAIN, MAX_PHASE, PHASE_STEP, REFINE_PARTS, SCROLLS, SCROLL_PARTS, SLOTS, scrollKey } from './data';
 import { gold, nf } from './format';
 import { averageLines, bestOfN, infuseCost, infuseUntil, linesValue, maxTriesToNextPhase, phaseMultiplier, triesToNextPhase } from './infusion';
-import { GEAR, MAX_POLISH, gearGain, polishCost, stageOf } from './polish';
+import { GEAR, MAX_POLISH, gearGain, gearRatio, lineChange, polishCost, stageOf } from './polish';
 import { infusionRatio, marginal, refineGain, refineRatio } from './power';
 import { boostLabel, refinePlan } from './refine';
 import { characterOf, withCharacter } from './state';
@@ -265,6 +265,9 @@ function power(st: AppState, c: Character, base: Character): number {
   const up = (x: number) => { v *= 1 + x / 100; };
   v *= refineRatio(c.ref, base.ref, (i) => k(refineKind(i)));
   up((infusionRatio(st.e, c, base) - 1) * 100 * k('infusion'));
+  v *= gearRatio(c.gear, base.gear);
+  const env = marginal(st);
+  GEAR.forEach((_, i) => up(lineChange(env, i, c.gear[i], base.gear[i])));
   c.eng.forEach((x, i) => x[0] && base.eng[i][0] && up(((x[1] + x[2]) * 100 / ENGRAVING_BASE) * k('engraving')));
   if (base.gem.length) c.gem.forEach((lv) => { for (let n = 6; n < lv; n++) up(GEM_GAIN[n] * k('gem')); });
   return v;

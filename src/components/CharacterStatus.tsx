@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { GRADE_NAMES, OPTION_NAMES, PHASES, REFINE_PARTS, SLOTS, optionName } from '../lib/data';
+import { nf } from '../lib/format';
+import { GEAR, GEAR_GRADES, LINE_STEPS, MAX_POLISH, gearLines, itemLevel, lineName, lineOptions, stageOf } from '../lib/polish';
 import { expectedPower } from '../lib/recommend';
 import { characterOf, isEdited, resetCharacter, slotKey, withCharacter } from '../lib/state';
-import type { Character } from '../lib/types';
+import type { Character, PolishGear } from '../lib/types';
 import type { AppModel } from '../useApp';
 import { NumberField, PowerGain, Select } from './fields';
 
@@ -26,6 +28,47 @@ function OptionLine({ id, label, value, sup, onPick }: { id: string; label: stri
         <Select id={`${id}-g`} aria-label={`${label} 등급`} value={grade} options={[4, 3, 2, 1, 0].map((g) => [g, GRADE_NAMES[g]] as const)} onPick={(g) => onPick(kind * 5 + +g)} />
       )}
     </div>
+  );
+}
+const lineText = (part: number, k: number, id: number | null, sup?: boolean) => {
+  if (id == null) return '못 읽음';
+  if (id < 0) return '그 외';
+  const [name, , v] = lineOptions(part, k)[Math.floor(id / LINE_STEPS)];
+  return `${lineName(part, name, sup)} ${nf.format(v[id % LINE_STEPS])}${name.endsWith('%') ? '%' : ''}`;
+};
+/** 장비 등급과 연마 단계, 고대 장비면 연마 효과까지 고치는 칸 */
+function PolishEdit({ part, value, sup, onPick }: { part: number; value: PolishGear | null; sup?: boolean; onPick: (g: PolishGear) => void }) {
+  const name = GEAR[part][0];
+  const stage = value ? stageOf(value) : 0;
+  const lines = gearLines(value);
+  const set = (g: string, n: number) => onPick({ ...value, g, lv: itemLevel(g, n) });
+  const setLine = (k: number, id: number) => value && onPick({ ...value, fx: lines.map((x, j) => (j === k ? id : x)) });
+  return (
+    <>
+      <div className="line">
+        <Select id={`d-pg-${part}`} aria-label={`${name} 등급`} value={value?.g ?? ''} options={[...(value ? [] : [['', '못 읽음'] as const]), ...GEAR_GRADES.map((g) => [g, g] as const)]} onPick={(g) => g && set(g, stage)} />
+        <Select id={`d-pn-${part}`} aria-label={`${name} 연마 단계`} value={stage} options={Array.from({ length: MAX_POLISH + 1 }, (_, n) => [n, `${n}단계`] as const)} onPick={(n) => set(value?.g ?? '전설', +n)} />
+      </div>
+      {lines.map((id, k) => {
+        const options = lineOptions(part, k);
+        const kind = id == null ? -2 : id < 0 ? -1 : Math.floor(id / LINE_STEPS);
+        return (
+          <div className="line" key={k}>
+            <Select
+              id={`d-pl-${part}-${k}`} aria-label={`${name} 연마 효과 ${k + 1}번째 줄`} value={kind}
+              options={[...(kind === -2 ? [[-2, '못 읽음'] as const] : []), ...options.map(([n], i) => [i, lineName(part, n, sup)] as const), [-1, '그 외'] as const]}
+              onPick={(v) => +v > -2 && setLine(k, +v < 0 ? -1 : +v * LINE_STEPS + (kind < 0 ? 0 : id! % LINE_STEPS))}
+            />
+            {kind >= 0 && (
+              <Select
+                id={`d-pv-${part}-${k}`} aria-label={`${name} 연마 효과 ${k + 1}번째 줄 수치`} value={id! % LINE_STEPS}
+                options={options[kind][2].map((v, j) => [j, nf.format(v) + (options[kind][0].endsWith('%') ? '%' : '')] as const)} onPick={(j) => setLine(k, kind * LINE_STEPS + +j)}
+              />
+            )}
+          </div>
+        );
+      })}
+    </>
   );
 }
 const Unread = () => <b className="unread">못 읽음</b>;
@@ -106,6 +149,27 @@ export function CharacterStatus({ app, children }: { app: AppModel; children: Re
             </Cell>
           ))}
         </div>
+
+        <h3>연마</h3>
+        <div className={editing ? 'cells wide' : 'cells'} id="v-pol">
+          {GEAR.map(([name], i) => {
+            const g = c.gear[i] ?? null;
+            return (
+              <Cell key={name} label={name} edited={differs(g, origin.gear[i] ?? null)}>
+                {editing ? (
+                  <PolishEdit part={i} value={g} sup={c.sup} onPick={(v) => patch({ gear: GEAR.map((_, j) => (j === i ? v : (c.gear[j] ?? null))) })} />
+                ) : g ? (
+                  <>
+                    <b>{stageOf(g)}단계</b>
+                    <i>{g.g} {nf.format(g.lv)}레벨</i>
+                    {gearLines(g).map((id, k) => <i key={k}>{lineText(i, k, id, c.sup)}</i>)}
+                  </>
+                ) : <Unread />}
+              </Cell>
+            );
+          })}
+        </div>
+        {editing && <p className="note" style={{ marginTop: 8 }}>연마 효과 줄은 고대 장비에만 있습니다. 등급을 고대로 바꾸면 단계 수만큼 고를 수 있습니다. 고대 장비가 기본 효과를 3~10% 올려 주는 것은 아직 계산에 없습니다.</p>}
 
         <h3>마력 주입</h3>
         <div className={editing ? 'cells wide' : 'cells'} id="v-inf">

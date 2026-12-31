@@ -78,8 +78,11 @@ export interface EffectLine {
   pct: boolean;
 }
 
-/** 장비 한 부위의 등급과 아이템 레벨 */
-export interface PolishGear { g: string; lv: number }
+/**
+ * 장비 한 부위의 등급과 아이템 레벨.
+ * fx는 고대 장비의 연마 효과. 줄마다 polish.ts의 lineOptions에서 고른 것 * 7 + 수치 단계, 전투력과 무관하면 -1, 못 읽었으면 null
+ */
+export interface PolishGear { g: string; lv: number; fx?: (number | null)[] }
 
 /** 아크 그리드 젬. t: 종류 번호, w: 필요 의지력, p: 포인트, lv: 두 효과의 레벨 */
 export interface GridGem { t: number; w: number; p: number; lv: [number, number] }

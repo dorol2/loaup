@@ -1,10 +1,13 @@
 import { ENV_FIELDS, SCROLL_PHEON, SCROLL_PRICE } from './data';
+import { GEAR } from './polish';
 import { guessStat, isGuessedStat } from './power';
 import { MATERIAL_PRICE } from './refine';
 import * as store from './store';
 import type { AppState, Character, CharacterMemo, Env } from './types';
 
 const clone = <T,>(x: T): T => structuredClone(x);
+
+const demoGear = (): AppState['h']['gear'] => GEAR.map((_, i) => ({ g: '전설', lv: i < 4 ? 1765 : 1760 }));
 
 const demoCharacter = (): AppState['h'] => ({
   ref: [18, 12, 17, 17, 17, 17, 17, 10],
@@ -23,7 +26,7 @@ const demoCharacter = (): AppState['h'] => ({
   hide: [],
   fx: [],
   grid: [],
-  gear: [],
+  gear: demoGear(),
 });
 
 const sample = (): AppState => ({
@@ -88,6 +91,10 @@ export function loadState(): AppState {
   st.h = { ...demoCharacter(), ...st.h };
   st.mat ??= sample().mat;
   st.sc ??= sample().sc;
+  if (st.h.demo && !st.h.gear.length) {
+    st.h.gear = demoGear();
+    if (st.base) st.base.gear = demoGear();
+  }
   st.base ??= characterOf(st);
   st.base.gear ??= [...st.h.gear];
   for (const x of st.h.plan) x.before.c.gear ??= [...st.h.gear];

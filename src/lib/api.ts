@@ -59,7 +59,7 @@ interface RawEngravings { Effects?: { Name?: string; Level?: number; EnhanceLeve
 const KOREAN_TYPE: Record<string, string> = { 'holy relic': '성물', sigil: '인장', belt: '허리띠' };
 
 export interface CharacterData {
-  equipment: { type: string; level?: number; grade?: string; lv?: number; tooltip: string }[];
+  equipment: { type: string; level?: number; grade?: string; lv?: number; polish?: EffectLine[]; tooltip: string }[];
   engravings: [string, number | undefined, number | undefined][];
   gems: ReturnType<typeof parseGems>;
   combatPower: number;
@@ -69,7 +69,7 @@ export interface CharacterData {
 }
 
 /** 캐릭터 응답을 저장하는 이름. CharacterData의 모양이 바뀌면 숫자를 올린다 */
-export const characterCache = (name: string) => 'char7:' + name;
+export const characterCache = (name: string) => 'char8:' + name;
 
 export const fetchCharacter = (key: string, name: string, force: boolean) =>
   cached<CharacterData>(characterCache(name), CHARACTER_TTL, force, async () => {
@@ -91,7 +91,7 @@ export const fetchCharacter = (key: string, name: string, force: boolean) =>
     return {
       equipment: (eq ?? []).map((x) => {
         const type = KOREAN_TYPE[String(x.Type).toLowerCase()] ?? x.Type;
-        return { type, level: x.EnhanceLevel, grade: x.Grade, lv: parseItemLevel(x.Tooltip), tooltip: /성물|인장|목걸이|귀걸이|반지|팔찌/.test(type) ? (x.Tooltip ?? '') : '' };
+        return { type, level: x.EnhanceLevel, grade: x.Grade, lv: parseItemLevel(x.Tooltip), polish: parsePolish(x.Tooltip), tooltip: /성물|인장|목걸이|귀걸이|반지|팔찌/.test(type) ? (x.Tooltip ?? '') : '' };
       }),
       engravings: (eng?.Effects ?? []).map((x) => [String(x.Name ?? '').replace(/\s*Lv\..*$/, ''), x.Level, x.EnhanceLevel]),
       gems: parseGems(skills),

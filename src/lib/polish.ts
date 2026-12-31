@@ -1,4 +1,5 @@
-import type { PolishGear } from './types';
+import { POLISH, type PolishKey } from './data';
+import type { EffectLine, Env, PolishGear } from './types';
 
 /**
  * 연마와 장비 등급이 올리는 전투력.
@@ -42,20 +43,88 @@ export function gearGain(gear: (PolishGear | null)[], part: number, from: number
   return (Math.sqrt(1 + (amount(part, to) - amount(part, from)) / total) - 1) * 100;
 }
 
+/** 여러 부위를 한꺼번에 바꿨을 때의 전투력 비율. 원래 못 읽은 부위를 채운 것은 상승으로 치지 않는다 */
+export function gearRatio(now: (PolishGear | null)[], base: (PolishGear | null)[]): number {
+  let ratio = 1;
+  for (const group of [0, 1]) {
+    const parts = GEAR.map((_, i) => i).filter((i) => GEAR[i][1] === group);
+    const known = parts.flatMap((i) => base[i]?.lv ?? []);
+    if (!known.length) continue;
+    const mean = known.reduce((a, b) => a + b, 0) / known.length;
+    const total = (gear: (PolishGear | null)[]) => parts.reduce((s, i) => s + amount(i, (base[i] && gear[i]?.lv) || base[i]?.lv || mean), ELSEWHERE[group]);
+    ratio *= Math.sqrt(total(now) / total(base));
+  }
+  return ratio;
+}
+
 /** 특수 효과(극대화·숙련도·가호·성흔) 1포인트의 전투력 % */
 export const SPECIAL_GAIN = 0.02;
+
+// ---- 고대 장비의 연마 효과 ----
+/** 효과마다 있는 수치의 개수. 마지막은 번뜩임 */
+export const LINE_STEPS = 7;
+/** part의 k번째 줄(0부터)에 나올 수 있는 효과 */
+export const lineOptions = (part: number, k: number) => POLISH[`${GEAR[part][1] === 0 ? 'w' : 'a'}${k === 2 || k === 4 ? '35' : '12'}` as PolishKey];
+/** 특수 효과의 실제 이름은 부위와 역할에 따라 다르다 */
+export const lineName = (part: number, name: string, sup?: boolean) =>
+  !name.startsWith('특수') ? name.replace(' %', '') : part < 2 || (part > 3 && part < 10) ? (sup ? '가호' : '극대화') : sup ? '성흔' : '숙련도';
+/** 연마 효과 한 줄의 전투력 % */
+export const polishLineGain = (env: Env, name: string, v: number) =>
+  name.startsWith('특수') ? v * SPECIAL_GAIN : name.startsWith('무기') ? v / 2 : name.startsWith('기본') ? (v / env.atk) * 100 : (v / env.stat) * 50;
+
+/** 고대 장비에 붙은 줄. 단계 수만큼 있고, 새로 생긴 줄은 -1이다 */
+export const gearLines = (g: PolishGear | null | undefined): (number | null)[] =>
+  g?.g === '고대' ? Array.from({ length: Math.min(MAX_POLISH, Math.max(0, stageOf(g))) }, (_, k) => (g.fx && k in g.fx ? g.fx[k] : -1)) : [];
+
+/** 연마 효과가 원래보다 더해 준 전투력 %. 원래 못 읽은 줄은 비교하지 않는다 */
+export function lineChange(env: Env, part: number, now: PolishGear | null | undefined, base: PolishGear | null | undefined): number {
+  if (!now || !base) return 0;
+  const before = gearLines(base);
+  const value = (k: number, id: number | null | undefined) => {
+    if (id == null || id < 0) return 0;
+    const [name, , v] = lineOptions(part, k)[Math.floor(id / LINE_STEPS)];
+    return polishLineGain(env, name, v[id % LINE_STEPS]);
+  };
+  const after = gearLines(now);
+  let sum = 0;
+  for (let k = 0; k < MAX_POLISH; k++) if (before[k] !== null) sum += value(k, after[k]) - value(k, before[k]);
+  return sum;
+}
+
+/** 읽은 연마 효과를 줄 번호로 바꾼다 */
+export const readLines = (part: number, lines: EffectLine[]): (number | null)[] =>
+  lines.map((x, k) => {
+    if (/생명력|마나|무력화/.test(x.name)) return -1;
+    const options = lineOptions(part, k);
+    const i = options.findIndex(([name]) => (name.startsWith('특수') ? /극대화|숙련도|가호|성흔/.test(x.name) : name.replace(' %', '') === x.name && name.endsWith('%') === x.pct));
+    const j = i < 0 ? -1 : options[i][2].findIndex((v) => Math.abs(v - x.value) < v * 0.02);
+    return j < 0 ? null : i * LINE_STEPS + j;
+  });
+
+/** 효과 합계에 쓸 연마 효과 */
+export const polishEffects = (gear: (PolishGear | null)[], sup?: boolean): EffectLine[] =>
+  gear.flatMap((g, part) => gearLines(g).flatMap((id, k) => {
+    if (id == null || id < 0) return [];
+    const [name, , v] = lineOptions(part, k)[Math.floor(id / LINE_STEPS)];
+    return [{ src: '연마' as const, name: lineName(part, name, sup), value: v[id % LINE_STEPS], pct: name.endsWith('%') }];
+  }));
 
 const KIND: Record<string, RegExp> = { 견갑: /견갑|어깨/ };
 
 /** 장비 목록에서 부위별 등급과 아이템 레벨을 찾는다. 등급과 레벨이 연마 단계로 맞아떨어지지 않으면 비운다 */
-export function readGear(items: { type: string; grade?: string; lv?: number }[]): (PolishGear | null)[] {
-  return GEAR.map(([name]) => {
+export function readGear(items: { type: string; grade?: string; lv?: number; polish?: EffectLine[] }[]): (PolishGear | null)[] {
+  return GEAR.map(([name], part) => {
     const [type, nth] = name.split(' ');
     const x = items.filter((i) => (KIND[type] ?? new RegExp(type)).test(i.type))[nth ? +nth - 1 : 0];
     if (!x?.grade || !x.lv || !(x.grade in BASE_LEVEL)) return null;
-    const g = { g: x.grade, lv: x.lv };
+    const g: PolishGear = { g: x.grade, lv: x.lv };
     const stage = stageOf(g);
-    return Number.isInteger(stage) && stage >= 0 && stage <= MAX_POLISH ? g : null;
+    if (!(Number.isInteger(stage) && stage >= 0 && stage <= MAX_POLISH)) return null;
+    if (g.g === '고대' && stage > 0) {
+      const lines = readLines(part, x.polish ?? []);
+      g.fx = Array.from({ length: stage }, (_, k) => lines[k] ?? null);
+    }
+    return g;
   });
 }
 

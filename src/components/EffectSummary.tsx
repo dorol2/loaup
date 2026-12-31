@@ -1,17 +1,21 @@
 import { nf } from '../lib/format';
 import { SOURCES, effects } from '../lib/effects';
+import { gearLines, polishEffects } from '../lib/polish';
 import { characterOf } from '../lib/state';
-import type { AppState } from '../lib/types';
+import type { AppState, Character } from '../lib/types';
 import { Section } from './fields';
 
 /** 장비, 보석, 아크 그리드에 흩어진 효과의 합계 */
 export function EffectSummary({ st }: { st: AppState }) {
   const now = characterOf(st);
-  const { rows, skipped } = effects(now, st.h.fx);
-  const before = new Map(effects(st.base ?? now, st.h.fx).rows.map((x) => [x.name + x.pct, x.total]));
+  // 줄마다 읽었거나 직접 고친 연마 효과가 있으면 그것으로, 아니면 불러온 합계로 계산한다
+  const byLine = [now, st.base ?? now].some((c) => c.gear.some((g) => gearLines(g).some((x) => x != null && x >= 0)));
+  const lines = (c: Character) => (byLine ? [...st.h.fx.filter((x) => x.src !== '연마' || /생명력|마나|무력화/.test(x.name)), ...polishEffects(c.gear, c.sup)] : st.h.fx);
+  const { rows, skipped } = effects(now, lines(now));
+  const before = new Map(effects(st.base ?? now, lines(st.base ?? now)).rows.map((x) => [x.name + x.pct, x.total]));
   const show = (n: number, pct: boolean) => nf.format(+n.toFixed(2)) + (pct ? '%' : '');
   const missing = [
-    !st.h.fx.some((x) => x.src === '연마') && '연마',
+    !byLine && !st.h.fx.some((x) => x.src === '연마') && '연마 효과(고대 장비에만 있음)',
     !st.h.fx.some((x) => x.src === '아크 그리드') && '아크 그리드',
     now.bad.length > 0 && '못 읽은 마력 주입 슬롯',
     skipped > 0 && `기본 공격력이 확인되지 않은 보석 ${skipped}개`,

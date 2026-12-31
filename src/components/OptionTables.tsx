@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { PHASES, POLISH, optionName, shownBase, type PolishKey } from '../lib/data';
 import { nf, points } from '../lib/format';
 import { lineValue, phaseMultiplier } from '../lib/infusion';
-import { SPECIAL_GAIN } from '../lib/polish';
+import { polishLineGain } from '../lib/polish';
 import type { Env, SlotKind } from '../lib/types';
 import { Section, Select } from './fields';
 
@@ -22,7 +22,6 @@ export function OptionTables({ env, cp, sup }: { env: Env; cp: number; sup?: boo
   const [kind, setKind] = useState<SlotKind>('b');
   const [phase, setPhase] = useState(11);
   const [part, setPart] = useState<PolishKey>('w12');
-  const polish = (name: string, v: number) => (name.startsWith('특수') ? v * SPECIAL_GAIN : name.startsWith('무기') ? v / 2 : name.startsWith('기본') ? (v / env.atk) * 100 : (v / env.stat) * 50);
   return (
     <Section
       title="옵션별 전투력 표"
@@ -57,7 +56,7 @@ export function OptionTables({ env, cp, sup }: { env: Env; cp: number; sup?: boo
             {POLISH[part].map(([name, prob, v]) => (
               <tr key={name}>
                 <td className="name">{name}<br /><span className="note">확률 {prob}%</span></td>
-                {[0, 2, 5, 6].map((i) => <Value key={i} cp={cp} power={polish(name, v[i])} raw={short(v[i])} />)}
+                {[0, 2, 5, 6].map((i) => <Value key={i} cp={cp} power={polishLineGain(env, name, v[i])} raw={short(v[i])} />)}
               </tr>
             ))}
           </tbody>

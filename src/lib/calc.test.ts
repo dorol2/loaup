@@ -4,7 +4,7 @@ import { ENGRAVING_BASE, GEM_GAIN, GRADE_PROB, KIND_PROB, OPTION_NAMES, PHASE_ST
 import { effects } from './effects';
 import { guessStat, infusionRatio, marginal, refineGain, refineRatio } from './power';
 import { CORE_NAMES, corePower, gemSwap, parseCores } from './grid';
-import { GEAR, amount, gearGain, itemLevel, parseItemLevel, readGear } from './polish';
+import { GEAR, amount, gearGain, gearLines, gearRatio, itemLevel, polishEffects, parseItemLevel, readGear } from './polish';
 import { toggleFavorite, visit } from './people';
 import { dayRows, dayTicks, hourRows, kstDay, priceTicks, segments, versusWeek } from './history';
 import { sortRows, type MarketRow } from './api';
@@ -149,7 +149,7 @@ describe('적용, 순서, 맞추기', () => {
     expect(r.reached).toBe(true);
     expect(r.rows.at(-1)!.total).toBeCloseTo(r.cost, 3);
     expect(r.rows.every((x, i) => !i || x.total > r.rows[i - 1].total)).toBe(true);
-    const sure = routeTo({ ...st, h: { ...st.h, hide: ['천장', '확률'] } }, 3300);
+    const sure = routeTo({ ...st, h: { ...st.h, hide: ['천장', '확률', '드롭'] } }, 3300);
     expect(sure.rows.every((x) => x.tag === '확정')).toBe(true);
   });
   it('게임에서 본 증가로 같은 종류를 맞춘다', () => {
@@ -470,4 +470,42 @@ it('시세 그래프의 눈금과 끊긴 구간', () => {
   expect(segments([1, 2, 3, 9, 10].map((t) => ({ t, p: 1 })), 1).map((s) => s.length)).toEqual([3, 2]);
   const at = (s: string) => Date.parse(s + '+09:00') / 1000;
   expect(dayTicks(at('2026-12-25T10:00'), at('2027-01-01T13:00'), 4).map(kstDay)).toEqual(['2026-12-26', '2026-12-29', '2027-01-01']);
+});
+
+describe('연마 직접 고치기', () => {
+  const all = (lv: number, g = '전설') => GEAR.map(() => ({ g, lv }));
+  const st = { ...sampleGeared() };
+  function sampleGeared() { const x = loadState(); return { ...x, h: { ...x.h, gear: all(1760), cp: 6000 }, base: { ...characterOf(x), gear: all(1760), cp: 6000 } }; }
+  const edit = (i: number, v: { g: string; lv: number; fx?: (number | null)[] }) => ({ ...characterOf(st), gear: st.h.gear.map((x, j) => (j === i ? v : x)) });
+
+  it('한 부위만 고치면 연마 표의 점수와 같다', () => {
+    for (const i of [0, 2, 7, 15]) {
+      const { from, to } = expectedPower(st, edit(i, { g: '전설', lv: 1765 }));
+      expect(to - from).toBeCloseTo((6000 * gearGain(st.h.gear, i, 1760, 1765)) / 100, 6);
+    }
+    expect(expectedPower(st, edit(0, { g: '전설', lv: 1755 })).to).toBeLessThan(6000);
+    expect(isEdited(withCharacter(st, edit(0, { g: '전설', lv: 1765 })))).toBe(true);
+  });
+
+  it('못 읽은 부위를 채운 것은 오른 것으로 치지 않는다', () => {
+    const base = all(1760).map((x, i) => (i === 0 ? null : x));
+    expect(gearRatio(all(1760), base)).toBeCloseTo(1);
+    expect(gearRatio(all(1800), base.map(() => null))).toBe(1);
+  });
+
+  it('고대 장비의 연마 효과를 읽고 고친다', () => {
+    const line = (name: string, value: number, pct = false) => ({ src: '연마' as const, name, value, pct });
+    const [weapon] = readGear([{ type: '무기', grade: '고대', lv: 1815, polish: [line('무기 공격력', 0.6, true), line('생명력', 5000), line('극대화', 45)] }]);
+    expect(weapon!.fx).toEqual([5, -1, 6]);
+    expect(polishEffects([weapon]).map((x) => [x.name, x.value])).toEqual([['무기 공격력', 0.6], ['극대화', 45]]);
+    expect(readGear([{ type: '무기', grade: '고대', lv: 1805 }])[0]!.fx).toEqual([null]);
+    expect(gearLines({ g: '고대', lv: 1810, fx: [5] })).toEqual([5, -1]);
+    expect(gearLines({ g: '유물', lv: 1800 })).toEqual([]);
+
+    const now = { g: '고대', lv: 1805, fx: [-1] };
+    const s2 = { ...st, h: { ...st.h, gear: st.h.gear.map((x, i) => (i ? x : now)) }, base: { ...st.base, gear: st.h.gear.map((x, i) => (i ? x : now)) } };
+    const to = (fx: (number | null)[]) => expectedPower(s2, { ...characterOf(s2), gear: s2.h.gear.map((x, i) => (i ? x : { ...now, fx })) }).to;
+    expect(to([5])).toBeCloseTo(6000 * 1.003, 6); // 무기 공격력 0.6%의 절반
+    expect(to([-1])).toBeCloseTo(6000, 6);
+  });
 });
