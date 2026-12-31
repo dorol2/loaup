@@ -5,7 +5,10 @@ import * as store from './store';
 export const MAX_ITEMS = 20;
 
 /** 즐겨찾는 물건. 마지막으로 본 시세까지 이 브라우저에만 저장한다 */
-export const loadItems = (): MarketRow[] => store.get<MarketRow[]>('items') ?? [];
+export const loadItems = (): MarketRow[] => {
+  const saved = store.get<MarketRow[]>('items');
+  return Array.isArray(saved) ? saved : []; // 한때 다른 값이 덮어쓴 적이 있다
+};
 export const saveItems = (list: MarketRow[]) => void store.set('items', list);
 
 /** 새로 넣는 물건은 맨 뒤에 둔다. 가득 차면 그대로 둔다 */

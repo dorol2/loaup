@@ -696,3 +696,13 @@ it('최근 검색은 새 것이 앞에 오고, 같은 이름은 하나만, 10개
   expect([list[0], list.at(-1)]).toEqual(['n11', 'n2']);
   expect(addSearch(['a', 'b', 'c'], 'b')).toEqual(['b', 'a', 'c']);
 });
+
+it('임시 저장과 직접 저장이 같은 이름을 쓰지 않는다', () => {
+  const read = (glob: Record<string, unknown>) => Object.values(glob).join('\n');
+  const code = read(import.meta.glob(['./*.ts', '../*.ts', '!./*.test.ts'], { eager: true, query: '?raw', import: 'default' }));
+  const names = (re: RegExp) => [...code.matchAll(re)].map((m) => m[1]);
+  const cache = names(/cached<.*?>\('([\w:]+)'/g);
+  const saved = names(/store\.set\('([\w:]+)'/g);
+  expect(cache.length).toBeGreaterThan(4);
+  expect(cache.filter((x) => saved.includes(x))).toEqual([]);
+});

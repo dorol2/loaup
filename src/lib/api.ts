@@ -264,7 +264,7 @@ export interface Tracked { name: string; icon?: string }
 export async function fetchTracked(): Promise<Tracked[]> {
   if (!PROXY) return [];
   try {
-    return (await cached<Tracked[]>('items', PRICE_TTL, false, async () => (await call<Tracked[]>('', '/prices')).map(({ name, icon }) => ({ name, icon })))).data;
+    return (await cached<Tracked[]>('icons', PRICE_TTL, false, async () => (await call<Tracked[]>('', '/prices')).map(({ name, icon }) => ({ name, icon })))).data;
   } catch {
     return [];
   }
