@@ -80,7 +80,7 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
         <button className="primary" disabled={busy || !cats.length}>검색</button>
       </form>
       <p className="note" role="status" id="m-note">{note || (result && (result.total ? `${nf.format(result.total)}개 찾음${!one && result.more ? '. 전체에서는 분류마다 10개까지만 보여 줍니다. 분류를 고르면 더 볼 수 있습니다.' : ''}` : '찾은 물건이 없습니다. 이름을 줄이거나 분류를 바꿔 보세요.'))}</p>
-      {result?.rows.some((x) => tracked.includes(x.name)) && <p className="note">밑줄이 있는 물건을 누르면 그동안의 시세가 표로 나옵니다.</p>}
+      {result?.rows.some((x) => tracked.includes(x.name)) && <p className="note">밑줄이 있는 물건을 누르면 그동안의 시세가 그래프와 표로 나옵니다.</p>}
       {result && result.rows.length > 0 && (
         <div className="scroll">
           <table>

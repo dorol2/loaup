@@ -208,11 +208,25 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 .detail > td { padding: 4px 0 18px; text-align: left; white-space: normal; background: var(--bg); }
 .history .btns { align-items: center; }
 .history [aria-pressed='true'] { background: #e9e5f2; border-color: var(--accent); }
-.history .rows { max-height: 400px; overflow: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 6px; }
+.history .rows { max-height: 320px; overflow: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 6px; }
 .history table { margin: 0; }
 .history th { position: sticky; top: 0; background: var(--tint); }
 .history th, .history td { padding: 8px 12px; }
 .history tbody tr:last-child td { border-bottom: 0; }
+.chart { margin: 14px 0 0; }
+.chart figcaption { font-weight: 600; }
+.chart figcaption .note { font-weight: 400; margin-left: 6px; }
+.plot { position: relative; }
+.plot svg { display: block; touch-action: pan-y; }
+.plot text { fill: var(--soft); font-size: 12px; }
+.plot .grid { stroke: var(--line); }
+.plot .cross { stroke: var(--soft); }
+.plot .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.plot .dot { fill: var(--accent); }
+.plot .ring { stroke: var(--bg); stroke-width: 2; }
+.tip { position: absolute; top: 4px; display: grid; padding: 6px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 2px 8px rgb(40 36 52 / .12); font-size: 13px; white-space: nowrap; pointer-events: none; }
+.tip b { font-size: 15px; }
+.tip span { color: var(--soft); }
 .history .up { color: #b3363f; }
 .history .down { color: #2b62ad; }
 @media (max-width: 480px) { .history th, .history td { padding: 8px 6px; font-size: 13px; } }

@@ -6,7 +6,7 @@ import { guessStat, infusionRatio, marginal, refineGain, refineRatio } from './p
 import { CORE_NAMES, corePower, gemSwap, parseCores } from './grid';
 import { GEAR, amount, gearGain, itemLevel, parseItemLevel, readGear } from './polish';
 import { toggleFavorite, visit } from './people';
-import { dayRows, hourRows, kstDay, versusWeek } from './history';
+import { dayRows, dayTicks, hourRows, kstDay, priceTicks, segments, versusWeek } from './history';
 import { sortRows, type MarketRow } from './api';
 import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
 import { applyCandidate, calibrate, candidates, expectedPower, keepPlan, routeTo, scrollOffers, undoLast } from './recommend';
@@ -456,4 +456,18 @@ it('시세 기록을 한국 날짜로 묶고 빠진 날은 전날과 비교하�
   const recent = [1, 2, 3].map((n) => ({ d: kstDay(Date.now() / 1000 - n * 86400), p: 100 }));
   expect(versusWeek(90, { hours: [], days: recent })).toBeCloseTo(-10);
   expect(versusWeek(90, { hours: [], days: recent.slice(1) })).toBeNull();
+});
+
+it('시세 그래프의 눈금과 끊긴 구간', () => {
+  for (const v of [[2, 2], [30, 32.4], [95000, 107453], [1_470_000, 1_480_251], [8_099_000, 8_779_999]]) {
+    const t = priceTicks(v);
+    expect(t[0]).toBeLessThanOrEqual(Math.min(...v));
+    expect(t[t.length - 1]).toBeGreaterThanOrEqual(Math.max(...v));
+    expect(t.length).toBeGreaterThan(1);
+    expect(t.length).toBeLessThan(7);
+    expect(t[0]).toBeGreaterThanOrEqual(0);
+  }
+  expect(segments([1, 2, 3, 9, 10].map((t) => ({ t, p: 1 })), 1).map((s) => s.length)).toEqual([3, 2]);
+  const at = (s: string) => Date.parse(s + '+09:00') / 1000;
+  expect(dayTicks(at('2026-12-25T10:00'), at('2027-01-01T13:00'), 4).map(kstDay)).toEqual(['2026-12-26', '2026-12-29', '2027-01-01']);
 });

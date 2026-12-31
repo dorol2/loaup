@@ -35,3 +35,50 @@ export function versusWeek(now: number, { days }: PriceHistory): number | null {
   const last = days.filter((x) => x.d >= from);
   return now > 0 && last.length >= 3 ? change(now, last.reduce((s, x) => s + x.p, 0) / last.length) : null;
 }
+
+// ---- 그래프 ----
+export interface Point { t: number; p: number }
+
+export const hourPoints = ({ hours }: PriceHistory): Point[] => hours;
+/** 날짜는 그날 0시(한국 시간)에 찍는다 */
+export const dayPoints = ({ days }: PriceHistory, last?: number): Point[] => {
+  const from = last ? kstDay(Date.now() / 1000 - last * 86400) : '';
+  return days.filter((x) => x.d >= from).map((x) => ({ t: Date.parse(x.d + 'T00:00:00+09:00') / 1000, p: x.p }));
+};
+
+/** 기록이 빈 구간은 선으로 잇지 않는다 */
+export function segments(points: Point[], maxGap: number): Point[][] {
+  const out: Point[][] = [];
+  for (const x of points) {
+    const seg = out[out.length - 1];
+    if (seg && x.t - seg[seg.length - 1].t <= maxGap) seg.push(x);
+    else out.push([x]);
+  }
+  return out;
+}
+
+/** 세로축 눈금. 조금 움직인 값이 크게 요동친 것처럼 보이지 않게 폭을 가격의 4% 이상으로 둔다 */
+export function priceTicks(values: number[]): number[] {
+  let lo = Math.min(...values);
+  let hi = Math.max(...values);
+  const pad = Math.max(0, (hi * 0.04 - (hi - lo)) / 2);
+  lo -= pad;
+  hi += pad;
+  const raw = (hi - lo) / 3 || 1;
+  const unit = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * unit).find((s) => s >= raw)!;
+  const first = Math.max(0, Math.floor(lo / step));
+  const out: number[] = [];
+  for (let i = first; out.length < 2 || out[out.length - 1] < hi; i++) out.push(+(i * step).toPrecision(12));
+  return out;
+}
+
+/** 가로축 눈금. 한국 시간 0시마다, 많으면 며칠씩 건너뛴다. 가장 최근 날짜는 꼭 넣는다 */
+export function dayTicks(from: number, to: number, max: number): number[] {
+  const day = 86400;
+  const last = Math.floor((to + 9 * 3600) / day) * day - 9 * 3600;
+  const step = Math.max(1, Math.ceil((last - from) / day / Math.max(1, max - 1)));
+  const out: number[] = [];
+  for (let t = last; t >= from; t -= step * day) out.unshift(t);
+  return out;
+}
