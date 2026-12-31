@@ -77,6 +77,7 @@ export function SpendPlan({ st, input, update }: { st: AppState; input: AppState
             <button type="button" aria-pressed={!asPower} onClick={() => set({ seek: 'gold' })}>쓸 골드</button>
             <button type="button" aria-pressed={asPower} onClick={() => set({ seek: 'power' })}>목표 전투력</button>
           </div>
+          <div className="line">
           {asPower
             ? <NumberField id="target" key="power" aria-label="목표 전투력" on="blur" value={goal(input)} onCommit={(v) => v > input.h.cp && set({ target: v })} />
             : <NumberField id="spend" key="gold" aria-label="쓸 골드" on="blur" value={input.budget} onCommit={(budget) => set({ budget })} />}
@@ -84,6 +85,7 @@ export function SpendPlan({ st, input, update }: { st: AppState; input: AppState
             {asPower
               ? REWARD_POWER.map((x, i) => x > cp && <button key={x} type="button" aria-pressed={x === goal(input)} aria-label={`레이드 보상 ${i + 2}단계 ${nf.format(x)}`} onClick={() => set({ target: x })}>{nf.format(x)}</button>)
               : QUICK.map((x) => <button key={x} type="button" aria-pressed={x === input.budget} onClick={() => set({ budget: x })}>{gold(x)}</button>)}
+          </div>
           </div>
           {asPower && <p className="note">버튼은 레이드 보상 단계별 전투력입니다.</p>}
           <Owned mat={input.mat} icons={icons} update={update} />
@@ -100,14 +102,13 @@ export function SpendPlan({ st, input, update }: { st: AppState; input: AppState
                 </p>
               </div>
               {!r.reached && <p id="spendmiss">넣어 둔 후보로는 목표 {nf.format(target)}까지 못 갑니다. 갈 수 있는 데까지의 조합입니다.</p>}
-              <div className="heads" aria-hidden="true"><span /><span>전투력</span><span>골드</span></div>
               <ol id="spendrows" aria-label="할 일">
                 {r.rows.map((x) => (
                   <li key={x.name}>
                     <ItemIcon src={picture(x.item)} letter={x.name[0]} />
                     <div><b>{x.name}</b>{x.detail && <small>{x.detail}</small>}</div>
                     <span className="gain">+{nf.format(+x.points.toFixed(1))}</span>
-                    <span>{gold(x.cost)}</span>
+                    <span>{gold(x.cost)}<small className="sr"> 골드</small></span>
                   </li>
                 ))}
               </ol>
