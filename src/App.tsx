@@ -7,7 +7,7 @@ import { CharacterStatus } from './components/CharacterStatus';
 import { EffectSummary } from './components/EffectSummary';
 import { GemCompare } from './components/GemCompare';
 import { GoalTable } from './components/GoalTable';
-import { Header, Side, TABS, type Tab } from './components/Header';
+import { Header, Screens, TABS, type Tab } from './components/Header';
 import { InfusionDetail } from './components/InfusionDetail';
 import { MarketSearch } from './components/MarketSearch';
 import { Notes } from './components/Notes';
@@ -46,7 +46,7 @@ export function App() {
   const { update } = app;
   return (
     <>
-      <Side tab={tab} />
+      <Screens tab={tab} />
       {tab !== 'market' && <Header app={app} tab={tab} />}
       {/* 고치는 중인 내용이 탭을 옮겨도 남도록 숨기기만 한다 */}
       <main hidden={tab !== 'me'}>

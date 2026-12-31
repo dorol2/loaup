@@ -52,26 +52,16 @@ export function Header({ app, tab }: { app: AppModel; tab: Tab }) {
   );
 }
 
-/** 맨 위 메뉴 버튼과 왼쪽에서 열리는 메뉴. 캐릭터는 마지막에 보던 탭으로 돌아간다 */
-export function Side({ tab }: { tab: Tab }) {
+/** 맨 위 화면 탭. 캐릭터는 마지막에 보던 탭으로 돌아간다 */
+export function Screens({ tab }: { tab: Tab }) {
   const [last, setLast] = useState<Tab>('me');
-  const box = useRef<HTMLDialogElement>(null);
   if (tab !== 'market' && tab !== last) setLast(tab);
   const links = [[last, '캐릭터 확인', tab !== 'market'], ['market', '거래소 검색', tab === 'market']] as const;
-  const close = () => box.current?.close();
   return (
-    <div className="topbar">
-      <button type="button" className="menu" aria-haspopup="dialog" onClick={() => box.current?.showModal()}>
-        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
-        메뉴
-      </button>
-      {/* 바깥(배경)을 누르면 dialog 자신이 눌린 것으로 온다 */}
-      <dialog ref={box} className="side" aria-label="메뉴" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-        <nav>
-          <button type="button" className="menu" onClick={close}>닫기</button>
-          {links.map(([id, name, on]) => <a key={name} href={`#${id}`} aria-current={on ? 'page' : undefined} onClick={close}>{name}</a>)}
-        </nav>
-      </dialog>
-    </div>
+    <nav className="screens" aria-label="화면">
+      <div className="in">
+        {links.map(([id, name, on]) => <a key={name} href={`#${id}`} aria-current={on ? 'page' : undefined}>{name}</a>)}
+      </div>
+    </nav>
   );
 }

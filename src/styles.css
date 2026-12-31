@@ -49,7 +49,7 @@ th:first-child, td:first-child { text-align: left; }
 .scroll td { white-space: nowrap; }
 
 /* 맨 위: 이름, 전투력, 탭 */
-.top { background: var(--tint); padding-top: 8px; }
+.top { background: var(--tint); padding-top: clamp(18px, 2.4vw, 28px); }
 .top > .in { padding: 0 max(4vw, 16px); max-width: calc(1180px + 2 * max(4vw, 16px)); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
 .id { flex: 1 1 340px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
 #charform { flex: 0 1 360px; display: flex; gap: 8px; }
@@ -189,21 +189,13 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 #people .star { padding: 0 4px 0 10px; color: var(--accent); }
 #people .who { padding: 0 12px 0 4px; }
 
-/* 맨 위 메뉴 버튼과 왼쪽에서 열리는 메뉴 */
-.topbar { padding: 8px max(4vw, 16px) 0; background: var(--tint); }
-.topbar > .menu { margin-left: -10px; }
-.menu { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px; border: 0; background: none; color: var(--ink); font-weight: 600; }
-.menu:hover { background: #efedf3; }
-.side { width: 240px; max-width: 80vw; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-right: 1px solid var(--line); background: var(--bg); color: var(--ink); }
-.side::backdrop { background: rgb(40 36 52 / .4); }
-.side nav { display: flex; flex-direction: column; gap: 4px; min-height: 100%; padding: 12px; }
-.side .menu { align-self: flex-end; margin-bottom: 6px; }
-.side a { min-height: 44px; padding: 9px 12px; border-radius: 6px; color: var(--soft); text-decoration: none; font-weight: 600; }
-.side a:hover { color: var(--ink); background: var(--tint); }
-.side a[aria-current] { background: #e9e5f2; color: var(--ink); }
-.side[open] { animation: side .16s ease-out; }
-@keyframes side { from { transform: translateX(-100%); } }
-@media (prefers-reduced-motion: reduce) { .side[open] { animation: none; } }
+/* 맨 위 화면 탭. 아래의 캐릭터 메뉴(밑줄)와 헷갈리지 않게 칸을 채워 보여 준다 */
+.screens { padding: 8px max(4vw, 16px); background: var(--bg); border-bottom: 1px solid var(--line); }
+.screens .in { display: flex; gap: 6px; }
+.screens a { min-height: 44px; padding: 9px 14px; border-radius: 6px; color: var(--soft); text-decoration: none; font-weight: 600; }
+.screens a:hover { color: var(--ink); background: var(--tint); }
+.screens [aria-current] { background: #e9e5f2; color: var(--ink); }
+@media (max-width: 480px) { .screens a { flex: 1; text-align: center; } }
 
 /* 거래소 검색 */
 .market { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) auto; gap: 14px; align-items: end; margin: 14px 0 10px; }
