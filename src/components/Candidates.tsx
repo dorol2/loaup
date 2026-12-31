@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { gold, points, toPoints } from '../lib/format';
-import { TAGS, applyById, candidates, isReady, type Candidate } from '../lib/recommend';
+import { TAGS, applyById, choices, isReady, type Candidate } from '../lib/recommend';
 import type { AppState, Tag } from '../lib/types';
 import type { Update } from '../useApp';
 import { TAG_LABEL, NumberField, Section, Select, TagMark } from './fields';
@@ -12,7 +12,7 @@ const TAG_HELP: Record<Tag, string> = {
 };
 
 export function Candidates({ st, input, update }: { st: AppState; input: AppState; update: Update }) {
-  const rows = useMemo(() => candidates(st), [st]);
+  const { rows, scrolled } = useMemo(() => choices(st), [st]);
   const cp = st.h.cp;
   const setOverride = (x: Candidate, field: 'g' | 'c', v: number) =>
     update((s) => ({ ...s, h: { ...s.h, ov: { ...s.h.ov, [x.id]: { ...s.h.ov[x.id], [field]: v } } } }));
@@ -48,6 +48,11 @@ export function Candidates({ st, input, update }: { st: AppState; input: AppStat
         />
         <span>연마도 추천에 넣기 <small>같은 부위, 같은 등급의 장비가 있어야 할 수 있음</small></span>
       </label>
+      {scrolled.length > 0 && (
+        <p className="note" id="scrolled">
+          {scrolled.join(', ')}는 직접 주입보다 주문서가 싸서 주입을 후보에서 뺐습니다. 주입한 뒤 주문서를 쓰면 주입한 골드가 헛돈이 됩니다. 재료를 전부 살 때 기준이라, 귀속 재료가 많으면 마력 주입 탭에서 비교해 보세요.
+        </p>
+      )}
       <table className="candidates">
         <thead><tr><th>할 일</th><th>전투력 증가</th><th>평균 비용 (골드)</th><th>1점당 골드</th><th><span className="sr">적용</span></th></tr></thead>
         <tbody id="all">

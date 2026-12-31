@@ -106,7 +106,7 @@ export function candidates(st: AppState): Candidate[] {
       id: `m${i}-${s.join('.')}`, kind: '마력 주입', gainKind: 'infusion', tag: canRise ? '천장' : '확률', source: '확률 기반',
       name: canRise ? `${name} ${phase}→${phase + 1}위상` : `${name} 옵션 다시 뽑기 50번`,
       gain: option + (canRise ? PHASE_STEP[kind] * e.ps! + scaled : 0), cost: n * infuseCost(e, kind),
-      tip: `평균 ${n}번 주입${canRise ? `, 천장 ${most}번 ${gold(most * infuseCost(e, kind))}` : ''}, 더 좋은 옵션만 저장${scrolls[i] && scrolls[i]!.phase > phase ? '. 나중에 주문서를 쓰면 사라짐' : ''}`,
+      tip: `평균 ${n}번 주입${canRise ? `, 천장 ${most}번 ${gold(most * infuseCost(e, kind))}` : ''}, 더 좋은 옵션만 저장`,
       // 옵션은 이만큼 주입했을 때의 평균 결과로 바꿔 둔다. 그대로 두면 다음 단계에서 같은 개선을 또 세게 된다
       apply: canRise
         ? (p) => editCharacter(p, (c) => { c.s[i] = [phase + 1, 0, ...averageLines(e, kind, lines, phase, option)]; })
@@ -190,6 +190,36 @@ export function candidates(st: AppState): Candidate[] {
   ];
 }
 
+/** 마력 주입과 주문서가 바꾸는 슬롯. 그 밖의 후보는 undefined */
+const infusionSlot = (x: Candidate) => /^[ms](\d+)-/.exec(x.id)?.[1];
+
+/**
+ * 같은 슬롯에 주입하고 나중에 주문서를 쓰면 주입한 값이 헛돈이 된다. 그래서 슬롯마다 주문서만큼의 전투력을
+ * 더 싸게 얻는 쪽 하나만 남긴다. scrolled는 주문서가 싸서 주입을 뺀 슬롯
+ */
+export function choices(st: AppState): { rows: Candidate[]; scrolled: string[] } {
+  const all = candidates(st);
+  const out = new Set<Candidate>();
+  const scrolled: string[] = [];
+  const tips = new Map<Candidate, string>();
+  SCROLL_SLOTS.forEach((i) => {
+    const infuse = all.find((x) => x.kind === '마력 주입' && infusionSlot(x) === String(i) && isReady(x));
+    const scroll = all.find((x) => x.kind === '주문서' && infusionSlot(x) === String(i) && isReady(x));
+    const offer = scroll && bestScroll(scrollOffers(st, i));
+    if (!infuse || !scroll || !offer) return;
+    const direct = directCost(st, offer).cost;
+    if (scroll.cost <= direct) {
+      out.add(infuse);
+      scrolled.push(SLOTS[i][0]);
+      tips.set(scroll, `${scroll.tip}. 직접 주입으로 이만큼 올리려면 평균 ${gold(direct)}`);
+    } else {
+      out.add(scroll);
+      tips.set(infuse, `${infuse.tip}. ${offer.grade}등급 주문서만큼 올리는 데 직접 주입 ${gold(direct)}, 주문서 ${gold(scroll.cost)}`);
+    }
+  });
+  return { rows: all.filter((x) => !out.has(x)).map((x) => (tips.has(x) ? { ...x, tip: tips.get(x)! } : x)), scrolled };
+}
+
 // ---- 적용과 되돌리기 ----
 
 const snapshot = (st: AppState): PlanStep['before'] =>
@@ -230,8 +260,6 @@ const MAX_STEPS = 400;
 const parts = (name: string) => name.match(/^(.*?)(\d+)→(\d+)(.*)$/);
 
 interface Step { x: Candidate; cost: number; points: number }
-/** 마력 주입과 주문서가 바꾸는 슬롯. 그 밖의 후보는 undefined */
-const infusionSlot = (x: Candidate) => /^[ms](\d+)-/.exec(x.id)?.[1];
 
 /**
  * 주문서는 그 슬롯의 위상과 옵션을 통째로 바꾸므로 앞서 같은 슬롯에 한 주입이나 주문서는 헛돈이 된다.

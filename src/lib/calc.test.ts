@@ -10,7 +10,7 @@ import { toggleFavorite, visit } from './people';
 import { dayRows, dayTicks, hourRows, kstDay, priceTicks, segments, versusWeek } from './history';
 import { sortRows, type MarketRow } from './api';
 import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
-import { SCROLL_SLOTS, applyCandidate, bestScroll, calibrate, candidates, expectedPower, keepPlan, routeTo, scrollOffers, undoLast } from './recommend';
+import { SCROLL_SLOTS, applyCandidate, bestScroll, choices, calibrate, candidates, expectedPower, keepPlan, routeTo, scrollOffers, undoLast } from './recommend';
 import { refinePlan, refineRange } from './refine';
 import { characterOf, isEdited, loadState, memoOf, resetCharacter, withCharacter, withMemo } from './state';
 
@@ -157,6 +157,16 @@ describe('적용, 순서, 맞추기', () => {
     const low = SCROLL_SLOTS.flatMap((i) => scrollOffers(st, i)).filter((x) => x.drop && x.gain > 0 && x.cost);
     expect(low.length).toBeGreaterThan(0);
     expect(SCROLL_SLOTS.every((i) => !bestScroll(scrollOffers(st, i))?.drop)).toBe(true);
+  });
+  it('같은 슬롯은 주입과 주문서 중 싼 쪽만 추천한다', () => {
+    const slots = (s: typeof st, kind: string) => choices(s).rows.filter((x) => x.kind === kind && x.cost > 0).map((x) => /^[ms](\d+)/.exec(x.id)![1]);
+    const both = (s: typeof st) => slots(s, '마력 주입').filter((i) => slots(s, '주문서').includes(i));
+    const priced = (k: number) => ({ ...st, e: { ...st.e, pa: st.e.pa * k, pb: st.e.pb * k, pc: st.e.pc * k } });
+    for (const k of [0.01, 0.3, 1, 5]) expect(both(priced(k))).toEqual([]);
+    expect(choices(priced(5)).scrolled.length).toBeGreaterThan(choices(priced(0.01)).scrolled.length);
+    // 확정(주문서)을 숨기면 주입은 그대로 남는다
+    const hidden = { ...st, h: { ...st.h, hide: ['확정' as const] } };
+    expect(slots(hidden, '마력 주입').length).toBe(8);
   });
   it('주문서로 덮어쓸 슬롯에는 그 전에 돈을 쓰지 않는다', () => {
     const slot = (name: string) => /^(.*?)(?:에 \d등급 주문서| \d+→\d+위상)$/.exec(name)?.[1];
