@@ -15,3 +15,10 @@ export const toggleItem = (list: MarketRow[], row: MarketRow) =>
 /** 다시 찾은 결과로 시세를 바꾼다. 결과에 없는 물건은 거래소에 매물이 없는 것이다 */
 export const refreshed = (old: MarketRow, found: MarketRow[]): MarketRow =>
   found.find((x) => x.id === old.id) ?? { ...old, min: 0, recent: 0, yesterday: 0 };
+
+/** 최근에 검색한 이름. 이 브라우저에만 저장한다 */
+export const MAX_SEARCHES = 10;
+export const loadSearches = (): string[] => store.get<string[]>('searches') ?? [];
+export const saveSearches = (list: string[]) => void store.set('searches', list);
+/** 방금 찾은 이름을 맨 앞에 둔다. 같은 이름은 하나만 남긴다 */
+export const addSearch = (list: string[], name: string) => [name, ...list.filter((x) => x !== name)].slice(0, MAX_SEARCHES);

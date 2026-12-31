@@ -1,4 +1,4 @@
-import { MAX_ITEMS, refreshed, toggleItem } from './market';
+import { addSearch, MAX_SEARCHES, MAX_ITEMS, refreshed, toggleItem } from './market';
 import { describe, expect, it } from 'vitest';
 import { boundEnv, goalTable, infuseCost, infuseUntil, lineValue, planBudget, rankSlots, triesToNextPhase } from './infusion';
 import { ENGRAVING_BASE, GEM_GAIN, GRADE_PROB, KIND_PROB, OPTION_NAMES, PHASE_STEP, POLISH, SUPPORT_BASE, phaseNeed, phaseRates } from './data';
@@ -655,4 +655,12 @@ it('하루 그래프의 눈금은 한국 시간으로 딱 떨어지는 시각이
   const ticks = hourTicks(at('2026-12-31T04:40'), at('2027-01-01T04:40'), 5);
   expect(ticks.map(kstTime)).toEqual(['06:00', '12:00', '18:00', '00:00']);
   expect(hourTicks(at('2027-01-01T03:10'), at('2027-01-01T04:40'), 5).map(kstTime)).toEqual(['04:00']);
+});
+
+it('최근 검색은 새 것이 앞에 오고, 같은 이름은 하나만, 10개까지 남는다', () => {
+  let list: string[] = [];
+  for (let i = 0; i < 12; i++) list = addSearch(list, 'n' + i);
+  expect(list).toHaveLength(MAX_SEARCHES);
+  expect([list[0], list.at(-1)]).toEqual(['n11', 'n2']);
+  expect(addSearch(['a', 'b', 'c'], 'b')).toEqual(['b', 'a', 'c']);
 });

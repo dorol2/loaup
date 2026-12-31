@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { fetchTracked, MARKET_SORTS, type MarketCategory, type MarketRow, type MarketSort } from '../lib/api';
-import { loadItems, MAX_ITEMS, refreshed, saveItems, toggleItem } from '../lib/market';
+import { addSearch, loadItems, loadSearches, MAX_ITEMS, refreshed, saveItems, saveSearches, toggleItem } from '../lib/market';
 import { nf } from '../lib/format';
 import type { AppModel } from '../useApp';
 import { Section, Select } from './fields';
 import { PriceHistory } from './PriceHistory';
+import { RecentSearch } from './RecentSearch';
 
 interface Query { codes: number[]; name: string; sort: MarketSort; page: number }
 interface Result { q: Query; rows: MarketRow[]; total: number; more: boolean }
@@ -50,6 +51,7 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
   const [tracked, setTracked] = useState<string[]>([]);
   const [open, setOpen] = useState(''); // 기록을 펼친 물건
   const [items, setItems] = useState(loadItems); // 즐겨찾는 물건
+  const [recent, setRecent] = useState(loadSearches); // 최근 검색
   const [itemNote, setItemNote] = useState('');
   const [reading, setReading] = useState(false);
   const itemsAt = useRef(0); // 즐겨찾기 시세를 마지막으로 다시 찾은 때
@@ -67,6 +69,7 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
   }, [active]);
 
   useEffect(() => saveItems(items), [items]);
+  useEffect(() => saveSearches(recent), [recent]);
 
   useEffect(() => {
     if (!active || !canLoad || !items.length || Date.now() - itemsAt.current < FRESH) return;
@@ -107,6 +110,7 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
       const r = await searchMarket(q.codes, q.name, q.sort, q.page);
       if (mine !== turn.current) return;
       setResult({ q, ...r });
+      if (q.name && r.total) setRecent((list) => addSearch(list, q.name)); // 없는 이름은 남기지 않는다
       setOpen('');
       setNote('');
     } catch (e) {
@@ -114,9 +118,9 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
     }
     if (mine === turn.current) setBusy(false);
   };
-  const search = (over: { code?: number; sort?: MarketSort } = {}) => {
+  const search = (over: { code?: number; sort?: MarketSort; name?: string } = {}) => {
     const c = over.code ?? code;
-    const text = name.trim();
+    const text = (over.name ?? name).trim();
     if (!c && !text) { setNote('이름을 넣거나 분류를 고르세요.'); return; }
     void run({ codes: c ? [c] : cats.map((x) => x.code), name: text, sort: over.sort ?? sort, page: 1 });
   };
@@ -134,7 +138,11 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
       )}
       {itemNote && <p className="note" role="status" id="m-favnote">{itemNote}</p>}
       <form className="market" role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>
-        <label>이름<input id="m-name" value={name} maxLength={30} autoComplete="off" enterKeyHint="search" placeholder="예: 원한, 10레벨, 주문서" onChange={(e) => setName(e.target.value)} /></label>
+        <RecentSearch
+          name={name} recent={recent} onName={setName}
+          onPick={(x) => { setName(x); setCode(0); search({ name: x, code: 0 }); }}
+          onForget={(x) => setRecent((list) => (x == null ? [] : list.filter((y) => y !== x)))}
+        />
         <label>분류
           <select id="m-cat" value={code} onChange={(e) => { setCode(+e.target.value); if (+e.target.value) search({ code: +e.target.value }); }}>
             <option value={0}>전체</option>

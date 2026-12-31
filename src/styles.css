@@ -215,6 +215,18 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 .market { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) auto; gap: 14px; align-items: end; margin: 14px 0 10px; }
 .item { display: flex; align-items: center; gap: 10px; }
 .item .star, .item .star[aria-pressed] { flex: none; min-width: 32px; min-height: 40px; border: 0; box-shadow: none; background: none; padding: 0; font-size: 18px; line-height: 1; color: var(--accent); }
+/* 이름 칸 아래에 뜨는 최근 검색 */
+.recent { position: relative; }
+#m-recent { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; right: 0; background: #fff; border: 1px solid #cfcad9; border-radius: 6px; box-shadow: 0 6px 18px rgb(42 40 51 / .14); }
+#m-recent .top { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 2px 12px; font-size: 14px; color: var(--soft); border-bottom: 1px solid var(--line); }
+#m-recent ul { margin: 0; padding: 4px 0; list-style: none; max-height: 420px; overflow-y: auto; }
+#m-recent li { display: flex; }
+#m-recent button { border: 0; background: none; min-height: 40px; }
+#m-recent .top button, #m-recent .drop { font-weight: 400; font-size: 14px; color: var(--soft); padding-inline: 8px; }
+#m-recent .word { flex: 1; text-align: left; font-weight: 400; padding-inline: 12px; overflow-wrap: anywhere; }
+#m-recent .drop { min-width: 44px; font-size: 18px; }
+#m-recent li:hover { background: var(--tint); }
+#m-recent :focus-visible { outline-offset: -2px; }
 #m-fav { margin-bottom: 26px; }
 #m-fav tbody[aria-busy='true'] { opacity: .6; }
 @media (max-width: 480px) {
@@ -254,7 +266,7 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 @media (max-width: 480px) { .history th, .history td { padding: 8px 6px; font-size: 13px; } }
 @media (max-width: 760px) {
   .market { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .market label:first-child, .market button { grid-column: 1 / -1; }
+  .market > .recent, .market > button { grid-column: 1 / -1; }
 }
 
 #goal .name { background: none; }
