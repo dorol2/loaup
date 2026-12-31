@@ -50,6 +50,9 @@ type Config struct {
 	Origins  []string
 	Client   *http.Client
 	Now      func() time.Time
+	// 둘 다 있어야 시세를 모은다. 없으면 중계만 한다
+	Store        Store
+	CollectToken string
 }
 
 type Proxy struct {
@@ -58,6 +61,7 @@ type Proxy struct {
 	cache    *Cache
 	budget   *Window
 	visitors *Visitors
+	prices   *Collector
 }
 
 // httpError는 방문자에게 그대로 돌려줄 상태 코드다.
@@ -87,12 +91,21 @@ func NewProxy(cfg Config) *Proxy {
 	p.mux.HandleFunc("GET /characters/{name}/siblings", p.siblings)
 	p.mux.HandleFunc("GET /markets/options", p.marketOptions)
 	p.mux.HandleFunc("POST /markets/items", p.marketItems)
+	if cfg.Store != nil && cfg.CollectToken != "" {
+		p.prices = &Collector{store: cfg.Store, now: cfg.Now, call: p.callUpstream}
+		p.mux.HandleFunc("GET /prices", p.priceList)
+		p.mux.HandleFunc("GET /prices/{name}", p.priceHistory)
+	}
 	return p
 }
 
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/health" {
 		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if r.URL.Path == "/collect" { // 브라우저가 아니라 Cloud Scheduler가 부른다
+		p.collect(w, r)
 		return
 	}
 	h := w.Header()
@@ -164,18 +177,37 @@ func (p *Proxy) marketItems(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, path string, body []byte, ttl time.Duration) {
+	p.respond(w, r, path+" "+string(body), ttl, func(ctx context.Context) ([]byte, error) { return p.callUpstream(ctx, path, body) })
+}
+
+// callUpstream은 전체 한도를 지키며 공식 API를 부른다. 시세 수집도 같은 한도를 나눠 쓴다.
+func (p *Proxy) callUpstream(ctx context.Context, path string, body []byte) ([]byte, error) {
+	if wait := p.budget.Take(); wait > 0 {
+		return nil, &httpError{http.StatusTooManyRequests, wait}
+	}
+	return p.fetch(ctx, path, body)
+}
+
+// respond는 캐시에 있으면 그 값을, 없으면 load로 불러온 JSON을 준다.
+func (p *Proxy) respond(w http.ResponseWriter, r *http.Request, key string, ttl time.Duration, load func(context.Context) ([]byte, error)) {
 	ip := clientIP(r)
 	// 먼저 끊은 방문자 때문에 같이 기다리던 사람까지 실패하지 않도록 요청 취소와 떼어 놓는다
 	ctx := context.WithoutCancel(r.Context())
-	entry, stale, err := p.cache.Get(r.Context(), path+" "+string(body), func() (Entry, error) {
+	entry, stale, err := p.cache.Get(r.Context(), key, func() (Entry, error) {
 		if wait := p.visitors.Take(ip); wait > 0 {
 			return Entry{}, &httpError{http.StatusTooManyRequests, wait}
 		}
-		if wait := p.budget.Take(); wait > 0 {
-			return Entry{}, &httpError{http.StatusTooManyRequests, wait}
+		raw, err := load(ctx)
+		if err != nil {
+			return Entry{}, err
 		}
-		data, err := p.fetch(ctx, path, body)
-		return Entry{Body: data, Expires: p.cfg.Now().Add(ttl)}, err
+		var out bytes.Buffer
+		zw := gzip.NewWriter(&out)
+		zw.Write(raw)
+		if err := zw.Close(); err != nil {
+			return Entry{}, err
+		}
+		return Entry{Body: out.Bytes(), Expires: p.cfg.Now().Add(ttl)}, nil
 	})
 	if err != nil {
 		p.fail(w, err)
@@ -212,7 +244,7 @@ func (p *Proxy) fail(w http.ResponseWriter, err error) {
 	http.Error(w, http.StatusText(he.status), he.status)
 }
 
-// fetch는 공식 API를 한 번 부르고 압축한 응답을 준다.
+// fetch는 공식 API를 한 번 부르고 JSON 응답을 준다.
 func (p *Proxy) fetch(ctx context.Context, path string, body []byte) ([]byte, error) {
 	method := http.MethodGet
 	if body != nil {
@@ -257,13 +289,7 @@ func (p *Proxy) fetch(ctx context.Context, path string, body []byte) ([]byte, er
 		slog.Error("응답을 읽지 못했습니다", "bytes", len(raw), "error", err)
 		return nil, &httpError{status: http.StatusBadGateway}
 	}
-	var out bytes.Buffer
-	zw := gzip.NewWriter(&out)
-	zw.Write(raw)
-	if err := zw.Close(); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
+	return raw, nil
 }
 
 func resetTime(h http.Header, now time.Time) time.Time {

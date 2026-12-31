@@ -34,14 +34,18 @@ func run() error {
 	if key == "" {
 		return errors.New("LOSTARK_API_KEY가 비어 있습니다")
 	}
-	proxy := NewProxy(Config{
+	cfg := Config{
 		Upstream: env("UPSTREAM", "https://developer-lostark.game.onstove.com"),
 		Key:      key,
 		Origins:  strings.Split(env("ALLOWED_ORIGINS", "https://dorol2.github.io"), ","),
-	})
+	}
+	if project := env("GCP_PROJECT", ""); project != "" {
+		cfg.Store = NewFirestore(project)
+		cfg.CollectToken = env("COLLECT_TOKEN", "")
+	}
 	srv := &http.Server{
 		Addr:              ":" + env("PORT", "8080"),
-		Handler:           proxy,
+		Handler:           NewProxy(cfg),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      30 * time.Second,

@@ -1,0 +1,459 @@
+package main
+
+import (
+	"context"
+	"crypto/subtle"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+)
+
+/*
+시세 기록. Cloud Scheduler가 10분마다 /collect를 부른다.
+
+	meta/items            저장 중인 물건 목록(JSON)
+	prices/{이름}_{날짜}   그날의 10분 단위 최저가 min.t0930, 최근 거래가 recent.t0930
+	daily/{이름}_{연도}    날짜별 평균 거래가 avg.d0131
+
+물건별·날짜별로 묶어 두어 7일치 그래프를 문서 10개 안쪽으로 읽는다.
+*/
+
+const (
+	slotEvery   = 10 * time.Minute
+	hourlyDays  = 7
+	fillPerRun  = 3                // 과거 시세 채우기는 한 번에 몇 개씩만 해서 방문자 몫을 남긴다
+	maxItems    = 110              // 하루 쓰기가 Firestore 무료 한도(2만 번)를 넘지 않게 막는다
+	priceTTL    = 30 * time.Minute // 하루 읽기가 무료 한도(5만 번)를 넘지 않게 한다
+	itemsDoc    = "meta/items"
+	pageSize    = 10
+	collectTime = 25 * time.Second
+)
+
+var kst = time.FixedZone("KST", 9*60*60)
+
+// watch는 저장할 물건을 찾는 검색이다. 늘리려면 여기에 더한다.
+type watch struct {
+	group    string
+	category *regexp.Regexp // 거래소 분류 이름
+	search   string
+	name     *regexp.Regexp // 검색 결과 중 저장할 이름
+}
+
+var watches = []watch{
+	{"마력핵", regexp.MustCompile(`^성장 ?재료`), "마력핵", regexp.MustCompile(`^(장신구|보구) 마력핵$`)},
+	{"재련 재료", regexp.MustCompile(`^성장 ?재료`), "생명의", regexp.MustCompile(`^생명의 (파괴석|수호석)$`)},
+	{"재련 재료", regexp.MustCompile(`^성장 ?재료`), "위대한", regexp.MustCompile(`^위대한 (불씨|바늘)$`)},
+	{"재련 재료", regexp.MustCompile(`^성장 ?재료`), "루멘테르", regexp.MustCompile(`^루멘테르 융화 재료$`)},
+	{"주문서", regexp.MustCompile(`^주문서`), "마력 주입 주문서", regexp.MustCompile(`^\d등급 \S+ 마력 주입 주문서$`)},
+	{"보석", regexp.MustCompile(`^보석`), "", regexp.MustCompile(`^\d+레벨 \S+의 보석$`)},
+	{"각인서", regexp.MustCompile(`각인서`), "", regexp.MustCompile(`^유물 .+ 각인서$`)},
+}
+
+// Item은 저장 중인 물건이다. 이름이 곧 식별자다. 거래소는 남은 거래 횟수마다 같은 물건을 따로 보여 주기 때문이다.
+type Item struct {
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Group  string `json:"group"`
+	Grade  string `json:"grade"`
+	Icon   string `json:"icon"`
+	Bundle int    `json:"bundle"`
+	Filled bool   `json:"filled"` // 과거 일별 시세를 채워 봤는지
+}
+
+type quote struct {
+	Item
+	min, recent, avg float64
+}
+
+type Collector struct {
+	store Store
+	now   func() time.Time
+	call  func(ctx context.Context, path string, body []byte) ([]byte, error)
+
+	mu   sync.Mutex
+	done time.Time // 마지막으로 끝낸 시각 칸
+}
+
+type report struct {
+	Slot   string `json:"slot"`
+	Saved  int    `json:"saved"`
+	Filled int    `json:"filled"`
+	Skip   bool   `json:"skip,omitempty"`
+}
+
+func slotKey(t time.Time) string { return t.Format("t1504") }
+func dayKey(t time.Time) string  { return t.Format("d0102") }
+func pricePath(name string, day time.Time) string {
+	return "prices/" + name + "_" + day.Format("20060102")
+}
+func dailyPath(name string, year int) string { return fmt.Sprintf("daily/%s_%d", name, year) }
+
+// Run은 지금 시각 칸의 시세를 모아 저장한다. 같은 칸을 다시 부르면 아무것도 하지 않는다.
+// 일부만 읽었으면 읽은 것은 저장하고 오류를 돌려줘 스케줄러가 다시 부르게 한다.
+func (c *Collector) Run(ctx context.Context) (report, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	slot := c.now().In(kst).Truncate(slotEvery)
+	r := report{Slot: slot.Format("2006-01-02 15:04")}
+	if slot.Equal(c.done) {
+		r.Skip = true
+		return r, nil
+	}
+	items, err := c.Items(ctx)
+	if err != nil {
+		return r, err // 목록을 모르는 채로 저장하면 예전 목록을 지울 수 있다
+	}
+	quotes, readErr := c.read(ctx)
+	if len(quotes) == 0 {
+		return r, errors.Join(errors.New("읽은 시세가 없습니다"), readErr)
+	}
+
+	docs := map[string]Doc{}
+	changed := false
+	for _, q := range quotes {
+		i := slices.IndexFunc(items, func(x Item) bool { return x.Name == q.Name })
+		if i < 0 {
+			if len(items) >= maxItems {
+				slog.Warn("저장할 물건이 너무 많아 건너뜁니다", "name", q.Name)
+				continue
+			}
+			items = append(items, q.Item)
+			i, changed = len(items)-1, true
+		}
+		q.Filled = items[i].Filled
+		q.ID = items[i].ID // 남은 거래 횟수마다 ID가 다를 수 있어 처음 것을 쓴다
+		if items[i] != q.Item {
+			items[i], changed = q.Item, true
+		}
+		num := map[string]map[string]float64{}
+		if q.min > 0 {
+			num["min"] = map[string]float64{slotKey(slot): q.min}
+		}
+		if q.recent > 0 {
+			num["recent"] = map[string]float64{slotKey(slot): q.recent}
+		}
+		if len(num) > 0 {
+			docs[pricePath(q.Name, slot)] = Doc{Num: num}
+			r.Saved++
+		}
+		// 전일 평균은 하루에 한 번만 바뀐다. 쓰기를 아끼려고 매시 정각에만 덮어쓴다
+		if q.avg > 0 && slot.Minute() == 0 {
+			addDaily(docs, q.Name, slot.AddDate(0, 0, -1), q.avg)
+		}
+	}
+	if readErr == nil {
+		for i := range items {
+			if items[i].Filled || r.Filled >= fillPerRun {
+				continue
+			}
+			if err := c.fill(ctx, items[i], slot, docs); err != nil {
+				slog.Warn("과거 시세를 읽지 못했습니다", "name", items[i].Name, "error", err)
+				break
+			}
+			items[i].Filled, changed = true, true
+			r.Filled++
+		}
+	}
+	if changed {
+		text, _ := json.Marshal(items)
+		docs[itemsDoc] = Doc{Text: string(text)}
+	}
+	if err := c.store.Merge(ctx, docs); err != nil {
+		return r, err
+	}
+	if readErr == nil {
+		c.done = slot
+	}
+	return r, readErr
+}
+
+func addDaily(docs map[string]Doc, name string, day time.Time, avg float64) {
+	path := dailyPath(name, day.Year())
+	if docs[path].Num == nil {
+		docs[path] = Doc{Num: map[string]map[string]float64{"avg": {}}}
+	}
+	docs[path].Num["avg"][dayKey(day)] = avg
+}
+
+// Items는 저장 중인 물건 목록이다.
+func (c *Collector) Items(ctx context.Context) ([]Item, error) {
+	docs, err := c.store.Get(ctx, itemsDoc)
+	if err != nil {
+		return nil, err
+	}
+	items := []Item{}
+	if text := docs[itemsDoc].Text; text != "" {
+		err = json.Unmarshal([]byte(text), &items)
+	}
+	return items, err
+}
+
+func (c *Collector) read(ctx context.Context) ([]quote, error) {
+	raw, err := c.call(ctx, "/markets/options", nil)
+	if err != nil {
+		return nil, err
+	}
+	type category struct {
+		Code     int
+		CodeName string
+	}
+	var options struct {
+		Categories []struct {
+			category
+			Subs []category
+		}
+	}
+	if err := json.Unmarshal(raw, &options); err != nil {
+		return nil, err
+	}
+	var all, subs []category
+	for _, x := range options.Categories {
+		all = append(all, x.category)
+		subs = append(subs, x.Subs...)
+	}
+	all = append(all, subs...) // 큰 분류를 먼저 본다
+
+	var out []quote
+	var errs []error
+	for _, w := range watches {
+		i := slices.IndexFunc(all, func(x category) bool { return w.category.MatchString(x.CodeName) })
+		if i < 0 {
+			errs = append(errs, fmt.Errorf("거래소 분류를 찾지 못했습니다: %s", w.group))
+			continue
+		}
+		found, err := c.search(ctx, w, all[i].Code)
+		out = append(out, found...)
+		if err == nil && len(found) == 0 {
+			err = errors.New("검색 결과가 없습니다")
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s %q: %w", w.group, w.search, err))
+			var he *httpError
+			if errors.As(err, &he) && (he.status == http.StatusTooManyRequests || he.status == http.StatusServiceUnavailable) {
+				break // 한도를 다 썼거나 점검 중이면 더 불러도 같다
+			}
+		}
+	}
+	return out, errors.Join(errs...)
+}
+
+func (c *Collector) search(ctx context.Context, w watch, code int) ([]quote, error) {
+	var out []quote
+	for page := 1; page <= 10; page++ {
+		body, _ := json.Marshal(marketQuery{Sort: "CURRENT_MIN_PRICE", CategoryCode: code, ItemName: w.search, PageNo: page, SortCondition: "ASC"})
+		raw, err := c.call(ctx, "/markets/items", body)
+		if err != nil {
+			return out, err
+		}
+		var res struct {
+			TotalCount int
+			Items      []struct {
+				ID                                         int64 `json:"Id"`
+				Name, Grade, Icon                          string
+				BundleCount                                int
+				YDayAvgPrice, RecentPrice, CurrentMinPrice float64
+			}
+		}
+		if err := json.Unmarshal(raw, &res); err != nil {
+			return out, err
+		}
+		for _, x := range res.Items {
+			if !w.name.MatchString(x.Name) || strings.Contains(x.Name, "/") {
+				continue
+			}
+			q := quote{Item{ID: x.ID, Name: x.Name, Group: w.group, Grade: x.Grade, Icon: x.Icon, Bundle: max(x.BundleCount, 1)}, x.CurrentMinPrice, x.RecentPrice, x.YDayAvgPrice}
+			if i := slices.IndexFunc(out, func(o quote) bool { return o.Name == q.Name }); i >= 0 {
+				// 남은 거래 횟수만 다른 같은 물건은 싼 쪽을 쓴다
+				out[i].min, out[i].recent, out[i].avg = lower(out[i].min, q.min), lower(out[i].recent, q.recent), lower(out[i].avg, q.avg)
+			} else {
+				out = append(out, q)
+			}
+		}
+		if len(res.Items) < pageSize || page*pageSize >= res.TotalCount {
+			break
+		}
+	}
+	return out, nil
+}
+
+// lower는 0(매물이나 거래 없음)을 빼고 작은 값을 고른다.
+func lower(a, b float64) float64 {
+	if a <= 0 || (b > 0 && b < a) {
+		return b
+	}
+	return a
+}
+
+// fill은 공식 API가 주는 최근 일별 평균 거래가로 저장하기 전의 날짜를 채운다.
+func (c *Collector) fill(ctx context.Context, item Item, slot time.Time, docs map[string]Doc) error {
+	raw, err := c.call(ctx, fmt.Sprintf("/markets/items/%d", item.ID), nil)
+	var he *httpError
+	if errors.As(err, &he) && he.status == http.StatusNotFound {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var rows []struct {
+		Stats []struct {
+			Date     string
+			AvgPrice float64
+		}
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		slog.Warn("과거 시세의 모양이 예상과 달라 채우지 않습니다", "name", item.Name, "error", err)
+		return nil
+	}
+	low := map[time.Time]float64{}
+	for _, row := range rows {
+		for _, s := range row.Stats {
+			day, err := time.ParseInLocation("2006-01-02", s.Date[:min(10, len(s.Date))], kst)
+			if err == nil && s.AvgPrice > 0 && day.Format("20060102") < slot.Format("20060102") {
+				low[day] = lower(low[day], s.AvgPrice)
+			}
+		}
+	}
+	for day, avg := range low {
+		addDaily(docs, item.Name, day, avg)
+	}
+	return nil
+}
+
+type hourPoint struct {
+	Time  int64   `json:"t"` // 유닉스 초
+	Price float64 `json:"p"`
+}
+
+type dayPoint struct {
+	Day   string  `json:"d"`
+	Price float64 `json:"p"`
+}
+
+type history struct {
+	Name   string      `json:"name"`
+	Bundle int         `json:"bundle"`
+	Hours  []hourPoint `json:"hours"` // 최근 7일, 1시간마다 최저가의 중앙값
+	Days   []dayPoint  `json:"days"`  // 날짜별 평균 거래가
+}
+
+// History는 그래프에 쓸 기록이다. 저장하지 않는 물건이면 ok가 false다.
+func (c *Collector) History(ctx context.Context, name string) (h history, ok bool, err error) {
+	items, err := c.Items(ctx)
+	if err != nil {
+		return h, false, err
+	}
+	i := slices.IndexFunc(items, func(x Item) bool { return x.Name == name })
+	if i < 0 {
+		return h, false, nil
+	}
+	now := c.now().In(kst)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, kst)
+	paths := []string{dailyPath(name, now.Year()-1), dailyPath(name, now.Year())}
+	for d := hourlyDays; d >= 0; d-- {
+		paths = append(paths, pricePath(name, today.AddDate(0, 0, -d)))
+	}
+	docs, err := c.store.Get(ctx, paths...)
+	if err != nil {
+		return h, false, err
+	}
+	h = history{Name: name, Bundle: items[i].Bundle, Hours: []hourPoint{}, Days: []dayPoint{}}
+	from := now.AddDate(0, 0, -hourlyDays)
+	for d := hourlyDays; d >= 0; d-- {
+		day := today.AddDate(0, 0, -d)
+		slots := docs[pricePath(name, day)].Num["min"]
+		for hour := range 24 {
+			at := day.Add(time.Duration(hour) * time.Hour)
+			var v []float64
+			for s := range 6 {
+				if p, ok := slots[slotKey(at.Add(time.Duration(s)*slotEvery))]; ok {
+					v = append(v, p)
+				}
+			}
+			if len(v) > 0 && at.After(from) {
+				h.Hours = append(h.Hours, hourPoint{at.Unix(), median(v)})
+			}
+		}
+	}
+	for _, year := range []int{now.Year() - 1, now.Year()} {
+		for k, p := range docs[dailyPath(name, year)].Num["avg"] {
+			if day, err := time.Parse("2006d0102", fmt.Sprint(year)+k); err == nil {
+				h.Days = append(h.Days, dayPoint{day.Format("2006-01-02"), p})
+			}
+		}
+	}
+	slices.SortFunc(h.Days, func(a, b dayPoint) int { return strings.Compare(a.Day, b.Day) })
+	return h, true, nil
+}
+
+func median(v []float64) float64 {
+	slices.Sort(v)
+	m := len(v) / 2
+	if len(v)%2 == 1 {
+		return v[m]
+	}
+	return (v[m-1] + v[m]) / 2
+}
+
+func (p *Proxy) collect(w http.ResponseWriter, r *http.Request) {
+	if p.prices == nil {
+		http.NotFound(w, r)
+		return
+	}
+	if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Collect-Token")), []byte(p.cfg.CollectToken)) != 1 {
+		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		return
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), collectTime)
+	defer cancel()
+	rep, err := p.prices.Run(ctx)
+	if err != nil {
+		slog.Error("시세를 모두 모으지 못했습니다", "slot", rep.Slot, "saved", rep.Saved, "error", err)
+		http.Error(w, "시세를 모두 모으지 못했습니다.", http.StatusServiceUnavailable)
+		return
+	}
+	slog.Info("시세 수집", "slot", rep.Slot, "saved", rep.Saved, "filled", rep.Filled, "skip", rep.Skip)
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(rep)
+}
+
+func (p *Proxy) priceList(w http.ResponseWriter, r *http.Request) {
+	p.respond(w, r, "prices", priceTTL, func(ctx context.Context) ([]byte, error) {
+		items, err := p.prices.Items(ctx)
+		if err != nil {
+			slog.Error("시세 목록을 읽지 못했습니다", "error", err)
+			return nil, err
+		}
+		return json.Marshal(items)
+	})
+}
+
+func (p *Proxy) priceHistory(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	// 저장하는 이름의 모양이 아니면 저장소를 읽지 않는다
+	if len(name) > 100 || !slices.ContainsFunc(watches, func(x watch) bool { return x.name.MatchString(name) }) {
+		http.NotFound(w, r)
+		return
+	}
+	p.respond(w, r, "prices/"+name, priceTTL, func(ctx context.Context) ([]byte, error) {
+		h, ok, err := p.prices.History(ctx, name)
+		if err != nil {
+			slog.Error("시세 기록을 읽지 못했습니다", "error", err)
+			return nil, err
+		}
+		if !ok {
+			return nil, &httpError{status: http.StatusNotFound}
+		}
+		return json.Marshal(h)
+	})
+}
