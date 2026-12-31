@@ -65,7 +65,7 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
   }, [active, canLoad, cats.length, marketCategories]);
 
   useEffect(() => {
-    if (active) void fetchTracked().then(setTracked);
+    if (active) void fetchTracked().then((list) => setTracked(list.map((x) => x.name)));
   }, [active]);
 
   useEffect(() => saveItems(items), [items]);

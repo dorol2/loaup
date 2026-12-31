@@ -17,7 +17,6 @@ import { PolishTable } from './components/PolishTable';
 import { RefineDetail } from './components/RefineDetail';
 import { RefineSettings } from './components/RefineSettings';
 import { Roster } from './components/Roster';
-import { RoutePlan } from './components/RoutePlan';
 import { ScrollCompare } from './components/ScrollCompare';
 import { SpendPlan } from './components/SpendPlan';
 import { Settings } from './components/Settings';
@@ -64,7 +63,6 @@ export function App() {
           <Candidates st={st} input={app.state} update={update} />
           <GemCompare st={st} update={update} />
           <PolishTable st={st} />
-          <RoutePlan st={st} update={update} />
           <Calibration st={st} update={update} />
         </main>
       )}

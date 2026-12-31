@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { REFINE_PARTS } from '../lib/data';
 import { gold, nf } from '../lib/format';
-import { MATERIALS, baseRate, boostLabel, boosterName, refineRange, type BoostMode, type RefinePlan } from '../lib/refine';
+import { MATERIALS, baseRate, boostLabel, boosterName, isPlenty, refineRange, type BoostMode, type RefinePlan } from '../lib/refine';
 import type { AppState } from '../lib/types';
 import type { Update } from '../useApp';
 import { NumberField, Section, Select } from './fields';
@@ -100,7 +100,7 @@ export function RefineDetail({ st, input, update }: { st: AppState; input: AppSt
         <thead><tr><th>재료</th><th>필요</th><th>가진 수량</th><th>더 살 것</th></tr></thead>
         <tbody id="rf-mats">
           {MATERIALS.map((x, i) => r.used[i] > 0 && (
-            <tr key={x}><td>{x}</td><td><b>{nf.format(Math.ceil(r.used[i]))}</b></td><td>{nf.format(st.mat.own[i])}</td><td>{nf.format(Math.max(0, Math.ceil(r.used[i] - st.mat.own[i])))}</td></tr>
+            <tr key={x}><td>{x}</td><td><b>{nf.format(Math.ceil(r.used[i]))}</b></td><td>{isPlenty(st.mat, i) ? '넉넉' : nf.format(st.mat.own[i])}</td><td>{nf.format(isPlenty(st.mat, i) ? 0 : Math.max(0, Math.ceil(r.used[i] - st.mat.own[i])))}</td></tr>
           ))}
         </tbody>
       </table>

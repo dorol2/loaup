@@ -4,6 +4,18 @@ import type { Materials } from './types';
 export const MATERIALS = ['생명의 파괴석', '생명의 수호석', '루멘테르 융화 재료', '위대한 불씨', '위대한 바늘'] as const;
 /** 2026-12-30 거래소 개당 가격. 불러오기 전에만 쓴다 */
 export const MATERIAL_PRICE = [28, 4, 109, 525, 301];
+/** 가진 수량을 넣을 수 있는 재료 전체. 재련 재료 뒤에 마력핵이 온다 */
+export const OWN_NAMES = [...MATERIALS, '장신구 마력핵', '보구 마력핵'] as const;
+export const CORE = { a: 5, b: 6 } as const;
+
+export const isPlenty = (mat: Materials, k: number) => !!mat.plenty?.includes(k);
+/** 가진 수량을 직접 넣으면 넉넉하다는 표시는 푼다 */
+export const setOwn = (mat: Materials, k: number, n: number): Materials =>
+  ({ ...mat, own: mat.own.map((x, i) => (i === k ? n : x)), plenty: mat.plenty?.filter((x) => x !== k) });
+export const togglePlenty = (mat: Materials, k: number): Materials =>
+  ({ ...mat, plenty: isPlenty(mat, k) ? mat.plenty!.filter((x) => x !== k) : [...(mat.plenty ?? []), k] });
+/** 평균 사용량만큼 가진 수량에서 뺀다 */
+export const useUp = (mat: Materials, use: number[]): Materials => ({ ...mat, own: mat.own.map((n, k) => Math.max(0, Math.round(n - (use[k] ?? 0)))) });
 
 type Row = [gold: number, stone: number, fusion: number, booster: number];
 /** 시도 1회에 드는 골드, 돌, 융화 재료, 불씨(바늘). 커뮤니티에 알려진 평균 비용에서 역산한 값 */
@@ -72,8 +84,9 @@ export function refinePlan(part: number, level: number, artisan: number, mat: Ma
   const stoneId = part < 2 ? 0 : 1;
   const boosterId = part < 2 ? 3 : 4;
   const ids = [stoneId, 2, boosterId];
-  const own = ids.map((k) => mat.own[k] ?? 0);
-  const price = ids.map((k) => mat.price[k]);
+  // 넉넉한 재료는 값이 0인 것과 같다
+  const own = ids.map((k) => (isPlenty(mat, k) ? 0 : mat.own[k] ?? 0));
+  const price = ids.map((k) => (isPlenty(mat, k) ? 0 : mat.price[k]));
   const key = [typeOf(part), level, artisan, own, price, mode].join();
   const hit = memo.get(key);
   if (hit) return hit;
@@ -162,7 +175,7 @@ export function refineRange(part: number, from: number, to: number, artisan: num
   const rows: { level: number; plan: RefinePlan }[] = [];
   for (let level = from; level < to; level++) {
     const plan = refinePlan(part, level, level === from ? artisan : 0, { ...mat, own }, mode);
-    own = own.map((n, k) => Math.max(0, n - plan.used[k]));
+    own = own.map((n, k) => Math.max(0, n - (plan.used[k] ?? 0)));
     rows.push({ level, plan });
   }
   const sum = (f: (x: RefinePlan) => number) => rows.reduce((s, x) => s + f(x.plan), 0);

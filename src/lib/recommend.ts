@@ -1,9 +1,9 @@
-import { ENGRAVING_BASE, GEM_GAIN, MAX_PHASE, PHASE_STEP, REFINE_PARTS, SCROLLS, SCROLL_PARTS, SLOTS, scrollKey } from './data';
+import { CORES_PER_INFUSE, ENGRAVING_BASE, INFUSE_GOLD, GEM_GAIN, MAX_PHASE, PHASE_STEP, REFINE_PARTS, SCROLLS, SCROLL_PARTS, SLOTS, scrollKey } from './data';
 import { gold, nf } from './format';
-import { averageLines, bestOfN, infuseCost, infuseUntil, linesValue, maxTriesToNextPhase, phaseMultiplier, triesToNextPhase } from './infusion';
+import { averageLines, bestOfN, infuseUntil, linesValue, maxTriesToNextPhase, phaseMultiplier, triesToNextPhase } from './infusion';
 import { GEAR, MAX_POLISH, gearGain, gearRatio, lineChange, polishCost, stageOf } from './polish';
 import { infusionRatio, marginal, refineGain, refineRatio } from './power';
-import { boostLabel, refinePlan } from './refine';
+import { CORE, boostLabel, isPlenty, refinePlan, useUp } from './refine';
 import { characterOf, withCharacter } from './state';
 import type { AppState, Character, GainKind, PlanStep, Tag } from './types';
 
@@ -18,6 +18,8 @@ export interface Candidate {
   tag: Tag;
   source: Source;
   tip: string;
+  worst?: number; // 천장까지 갔을 때의 비용
+  use?: number[]; // OWN_NAMES 순서의 평균 재료 사용량
   gainKind?: GainKind;
   custom?: number; // 직접 추가한 후보의 번호
   /** 적용한 뒤의 상태. 없으면 적용할 수 없는 후보다 */
@@ -34,10 +36,11 @@ export const refineKind = (part: number): GainKind => (part === 0 ? 'weapon' : p
 /** 보석을 팔 때 떼는 수수료를 뺀 비율 */
 const RESALE = 0.95;
 
-const editCharacter = (st: AppState, f: (c: Character) => void) => {
+/** 캐릭터를 고치고 쓴 재료를 뺀다 */
+const editCharacter = (st: AppState, f: (c: Character) => void, use: number[] = []) => {
   const c = characterOf(st);
   f(c);
-  return withCharacter(st, c);
+  return { ...withCharacter(st, c), mat: useUp(st.mat, use) };
 };
 const dropOverride = (st: AppState, id: string) => {
   const { [id]: _, ...ov } = st.h.ov;
@@ -80,8 +83,9 @@ export const bestScroll = (offers: ScrollOffer[]) =>
 /** 주문서를 썼을 때만큼의 전투력을 직접 주입으로 얻을 때 */
 export const directCost = (st: AppState, x: ScrollOffer) => infuseUntil(marginal(st), 'a', st.s[x.slot], x.phase, x.lines);
 
-/** 할 수 있는 스펙업 전체. 1%당 골드가 싼 순, 값이 빈 항목은 뒤로. every면 주문서를 가장 싼 등급만이 아니라 모두 넣는다 */
-export function candidates(st: AppState, every = false): Candidate[] {
+/** 할 수 있는 스펙업 전체. 1%당 골드가 싼 순, 값이 빈 항목은 뒤로. every면 주문서를 가장 싼 등급만이 아니라 모두 넣고, only면 그 종류와 직접 넣은 것만 계산한다 */
+export function candidates(st: AppState, { every = false, only }: { every?: boolean; only?: string } = {}): Candidate[] {
+  const want = (kind: string) => !only || only === kind;
   const { h } = st;
   const e = marginal(st);
   const out: Candidate[] = [];
@@ -89,31 +93,37 @@ export function candidates(st: AppState, every = false): Candidate[] {
     const o = h.ov[x.id] ?? {};
     const k = x.gainKind && h.cal[x.gainKind];
     const source = o.g || o.c ? '직접 입력' : k ? '실측 반영' : (x.source ?? '추정');
-    out.push({ ...x, gain: o.g || x.gain * (k || 1), cost: o.c || x.cost, source });
+    out.push({ ...x, gain: o.g || x.gain * (k || 1), cost: o.c || x.cost, worst: o.c ? undefined : x.worst, source });
   };
 
-  st.s.forEach((s, i) => {
+  if (want('마력 주입')) st.s.forEach((s, i) => {
     if (h.bad.includes(i)) return;
     const [name, kind] = SLOTS[i];
     const [phase, xp, ...lines] = s;
     const canRise = phase < MAX_PHASE;
     const n = canRise ? Math.round(triesToNextPhase(phase, xp)) : 50;
     const most = canRise ? maxTriesToNextPhase(phase, xp) : 0;
+    // 가진 마력핵을 먼저 쓰고 모자란 만큼만 산다. 주입 골드는 늘 든다
+    const core = CORE[kind];
+    const have = isPlenty(st.mat, core) ? Infinity : st.mat.own[core] ?? 0;
+    const pay = (tries: number) => tries * INFUSE_GOLD[kind] + (Math.max(0, tries * CORES_PER_INFUSE - have) * (kind === 'a' ? e.pa : e.pb)) / e.bundle;
+    const use: number[] = [];
+    use[core] = n * CORES_PER_INFUSE;
     const option = bestOfN(e, kind, lines, phase, n);
     const scaled = ((linesValue(e, kind, lines, phase) + option) / phaseMultiplier(phase)) * 0.15;
     add({
       id: `m${i}-${s.join('.')}`, kind: '마력 주입', gainKind: 'infusion', tag: canRise ? '천장' : '확률', source: '확률 기반',
       name: canRise ? `${name} ${phase}→${phase + 1}위상` : `${name} 옵션 다시 뽑기 50번`,
-      gain: option + (canRise ? PHASE_STEP[kind] * e.ps! + scaled : 0), cost: n * infuseCost(e, kind),
-      tip: `평균 ${n}번 주입${canRise ? `, 천장 ${most}번 ${gold(most * infuseCost(e, kind))}` : ''}, 더 좋은 옵션만 저장`,
+      gain: option + (canRise ? PHASE_STEP[kind] * e.ps! + scaled : 0), cost: pay(n), worst: canRise ? pay(most) : undefined, use,
+      tip: `평균 ${n}번 주입${canRise ? `, 천장 ${most}번 ${gold(pay(most))}` : ''}, 더 좋은 옵션만 저장`,
       // 옵션은 이만큼 주입했을 때의 평균 결과로 바꿔 둔다. 그대로 두면 다음 단계에서 같은 개선을 또 세게 된다
       apply: canRise
-        ? (p) => editCharacter(p, (c) => { c.s[i] = [phase + 1, 0, ...averageLines(e, kind, lines, phase, option)]; })
+        ? (p) => editCharacter(p, (c) => { c.s[i] = [phase + 1, 0, ...averageLines(e, kind, lines, phase, option)]; }, use)
         : undefined,
     });
   });
 
-  SCROLL_SLOTS.filter((i) => !h.bad.includes(i)).forEach((i) => {
+  if (want('주문서')) SCROLL_SLOTS.filter((i) => !h.bad.includes(i)).forEach((i) => {
     const offers = scrollOffers(st, i);
     const best = bestScroll(offers);
     for (const x of every ? offers.filter((o) => !o.drop && isFinite(o.rate)) : best ? [best] : []) add({
@@ -123,25 +133,24 @@ export function candidates(st: AppState, every = false): Candidate[] {
     });
   });
 
-  REFINE_PARTS.forEach((name, i) => {
+  if (want('재련')) REFINE_PARTS.forEach((name, i) => {
     const lv = h.ref[i];
     if (lv == null || lv > 24) return;
     const r = refinePlan(i, lv, h.art[i] ?? 0, st.mat);
     add({
-      id: `r${i}-${lv}`, kind: '재련', gainKind: refineKind(i), tag: '천장', name: `${name} ${lv}→${lv + 1}단계`, gain: refineGain(h.ref, i), cost: r.cost,
+      id: `r${i}-${lv}`, kind: '재련', gainKind: refineKind(i), tag: '천장', name: `${name} ${lv}→${lv + 1}단계`, gain: refineGain(h.ref, i), cost: r.cost, worst: r.worst, use: r.used,
       tip: `평균 ${r.mean.toFixed(1)}번, ${boostLabel(i, r)}, 천장(장기백) ${gold(r.worst)}`,
       apply: (p) => {
-        const next = editCharacter(p, (c) => { c.ref[i] = lv + 1; });
+        const next = editCharacter(p, (c) => { c.ref[i] = lv + 1; }, r.used);
         return {
           ...next,
           h: { ...next.h, art: next.h.art.map((a, j) => (j === i ? 0 : a)) },
-          mat: { ...p.mat, own: p.mat.own.map((n, j) => Math.max(0, Math.round(n - r.used[j]))) },
         };
       },
     });
   });
 
-  h.eng.forEach(([name, book, slot], i) => {
+  if (want('각인')) h.eng.forEach(([name, book, slot], i) => {
     if (!name || book > 3) return;
     const price = h.m.book[name];
     add({
@@ -151,7 +160,7 @@ export function candidates(st: AppState, every = false): Candidate[] {
     });
   });
 
-  [...new Set(h.gem)].filter((lv) => lv > 0 && lv < 12).forEach((lv) => {
+  if (want('보석')) [...new Set(h.gem)].filter((lv) => lv > 0 && lv < 12).forEach((lv) => {
     const same = h.m.gem[lv];
     const next = h.m.gem[lv + 1];
     const merge = same ? same * (lv > 10 ? 1 : 2) : 0; // 11레벨은 2개, 그 아래는 3개를 합친다
@@ -164,7 +173,7 @@ export function candidates(st: AppState, every = false): Candidate[] {
     });
   });
 
-  if (!h.nopol) h.gear.forEach((now, i) => {
+  if (!h.nopol && want('연마')) h.gear.forEach((now, i) => {
     if (!now || stageOf(now) >= MAX_POLISH) return;
     const stage = stageOf(now);
     add({
@@ -173,8 +182,8 @@ export function candidates(st: AppState, every = false): Candidate[] {
       apply: (p) => editCharacter(p, (c) => { c.gear[i] = { ...now, lv: now.lv + 5 }; }),
     });
   });
-  if (!h.nopol) add({ id: 'polish', kind: '연마', tag: '확률', name: '연마 효과 변환', gain: 0, cost: 0, source: '입력 필요', tip: '고대 장비의 효과를 바꿀 때 드는 평균 비용', apply: (p) => dropOverride(p, 'polish') });
-  add({ id: 'grid', kind: '아크 그리드', tag: '드롭', name: '젬 교체', gain: 0, cost: 0, source: '입력 필요', tip: '아래 젬 비교에서 새 젬을 넣으면 계산해서 추가', apply: (p) => dropOverride(p, 'grid') });
+  if (!h.nopol && want('연마')) add({ id: 'polish', kind: '연마', tag: '확률', name: '연마 효과 변환', gain: 0, cost: 0, source: '입력 필요', tip: '고대 장비의 효과를 바꿀 때 드는 평균 비용', apply: (p) => dropOverride(p, 'polish') });
+  if (want('아크 그리드')) add({ id: 'grid', kind: '아크 그리드', tag: '드롭', name: '젬 교체', gain: 0, cost: 0, source: '입력 필요', tip: '아래 젬 비교에서 새 젬을 넣으면 계산해서 추가', apply: (p) => dropOverride(p, 'grid') });
   h.my.forEach((x, i) =>
     out.push({
       id: `my${i}`, custom: i, kind: x.k, name: x.n, gain: (x.p / h.cp) * 100, cost: x.c, tag: x.t ?? '확정', source: '직접 입력', tip: `전투력 +${nf.format(x.p)}`,

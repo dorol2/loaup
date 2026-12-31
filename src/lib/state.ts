@@ -1,11 +1,13 @@
 import { ENV_FIELDS, SCROLL_PRICE } from './data';
 import { GEAR } from './polish';
 import { guessStat, isGuessedStat } from './power';
-import { MATERIAL_PRICE } from './refine';
+import { MATERIAL_PRICE, OWN_NAMES } from './refine';
 import * as store from './store';
 import type { AppState, Character, CharacterMemo, Env } from './types';
 
 const clone = <T,>(x: T): T => structuredClone(x);
+
+const noneOwned = (): number[] => OWN_NAMES.map(() => 0);
 
 const demoGear = (): AppState['h']['gear'] => GEAR.map((_, i) => ({ g: '전설', lv: i < 4 ? 1765 : 1760 }));
 
@@ -41,7 +43,7 @@ const sample = (): AppState => ({
   gmod: '0',
   sc: { price: { ...SCROLL_PRICE } },
   h: demoCharacter(),
-  mat: { price: [...MATERIAL_PRICE], own: MATERIAL_PRICE.map(() => 0) },
+  mat: { price: [...MATERIAL_PRICE], own: noneOwned() },
   coef: 3,
 });
 
@@ -71,7 +73,7 @@ export function resetCharacter(st: AppState): AppState {
 }
 
 export const memoOf = (st: AppState): CharacterMemo =>
-  clone({ xp: st.s.map((s): [number, number] => [s[0], s[1]]), stat: isGuessedStat(st.e) ? 0 : st.e.stat, ov: st.h.ov, my: st.h.my, art: st.h.art, cal: st.h.cal });
+  clone({ xp: st.s.map((s): [number, number] => [s[0], s[1]]), stat: isGuessedStat(st.e) ? 0 : st.e.stat, ov: st.h.ov, my: st.h.my, art: st.h.art, cal: st.h.cal, own: st.mat.own, plenty: st.mat.plenty });
 
 /** 다른 캐릭터로 바꿀 때 그 캐릭터에 직접 넣어 둔 값을 되살린다. 처음 보는 캐릭터면 비운다 */
 export function withMemo(st: AppState, memo: CharacterMemo | null): AppState {
@@ -81,6 +83,8 @@ export function withMemo(st: AppState, memo: CharacterMemo | null): AppState {
     ...st,
     s: st.s.map((s, i) => (memo && memo.xp[i]?.[0] === s[0] ? [s[0], memo.xp[i][1], ...s.slice(2)] : s)),
     e: { ...st.e, stat },
+    // 귀속 재료는 캐릭터마다 다르다. 수량을 따로 저장하기 전의 기록이면 지금 값을 그대로 둔다
+    mat: { ...st.mat, own: memo ? memo.own ?? st.mat.own : noneOwned(), plenty: memo ? (memo.own ? memo.plenty : st.mat.plenty) : [] },
     h: { ...st.h, ov: memo?.ov ?? {}, my: memo?.my ?? [], art: memo?.art ?? Array(8).fill(0), cal: memo?.cal ?? {}, plan: [] },
   };
 }
@@ -90,6 +94,7 @@ export function loadState(): AppState {
   const st = saved?.v === 1 ? saved : sample();
   st.h = { ...demoCharacter(), ...st.h };
   st.mat ??= sample().mat;
+  st.mat.own = noneOwned().map((_, k) => st.mat.own[k] ?? 0); // 예전 저장분에는 마력핵이 없다
   st.sc ??= sample().sc;
   if (st.h.demo && !st.h.gear.length) {
     st.h.gear = demoGear();

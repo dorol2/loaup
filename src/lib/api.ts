@@ -259,11 +259,12 @@ export async function searchItems(key: string, codes: number[], name: string, so
 /** slots는 10분 단위. 예전 서버에는 없다 */
 export interface PriceHistory { slots?: { t: number; p: number }[]; hours: { t: number; p: number }[]; days: { d: string; p: number }[] }
 
-/** 시세 기록이 있는 물건 이름. 서버가 없거나 아직 모으지 않으면 빈 목록이다 */
-export async function fetchTracked(): Promise<string[]> {
+export interface Tracked { name: string; icon?: string }
+/** 시세 기록이 있는 물건의 이름과 그림 주소. 서버가 없거나 아직 모으지 않으면 빈 목록이다 */
+export async function fetchTracked(): Promise<Tracked[]> {
   if (!PROXY) return [];
   try {
-    return (await cached<string[]>('tracked', PRICE_TTL, false, async () => (await call<{ name: string }[]>('', '/prices')).map((x) => x.name))).data;
+    return (await cached<Tracked[]>('items', PRICE_TTL, false, async () => (await call<Tracked[]>('', '/prices')).map(({ name, icon }) => ({ name, icon })))).data;
   } catch {
     return [];
   }

@@ -48,12 +48,15 @@ export interface CharacterMemo {
   my: CustomCandidate[];
   art?: number[];
   cal?: AppState['h']['cal'];
+  own?: number[]; // 예전 저장분에는 없다
+  plenty?: number[];
 }
 
 /** 재련 재료의 개당 가격과 이미 가진 수량(귀속 포함) */
 export interface Materials {
-  price: number[];
-  own: number[];
+  price: number[]; // 재련 재료의 개당 가격
+  own: number[]; // 가진 수량. 재련 재료 5개 뒤에 장신구 마력핵, 보구 마력핵
+  plenty?: number[]; // 세지 않고 넉넉하다고 표시한 재료의 번호
 }
 
 export type Tag = '확정' | '천장' | '확률' | '드롭';
@@ -133,6 +136,7 @@ export interface AppState {
   };
   mat: Materials;
   target?: number;
+  seek?: 'gold' | 'power'; // 추천을 쓸 골드로 찾을지, 목표 전투력으로 찾을지
   base?: Character;
   coef?: number;
 }
