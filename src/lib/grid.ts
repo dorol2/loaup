@@ -16,7 +16,7 @@ const SUPPORT = [['낙인력', '아군 피해 강화'], ['아군 피해 강화',
 export const gemEffects = (type: number, sup?: boolean) => (sup ? SUPPORT : DEALER)[type % 3];
 
 /**
- * 젬 효과의 전투력 비중. 로펙 시뮬레이터에서 합계 레벨을 5씩 올려 잰 값이다.
+ * 젬 효과의 전투력 비중. 시뮬레이터에서 합계 레벨을 5씩 올려 잰 값이다.
  * pct는 1레벨에 표시되는 수치(%), cp는 1레벨이 전투력 계수에 더하는 값(%), base는 레벨이 0일 때의 계수
  */
 const EFFECT: Record<string, { pct: number; cp: number; base: number }> = {
