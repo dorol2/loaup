@@ -103,10 +103,9 @@ export interface CustomCandidate {
   t?: Tag;
 }
 
-/** 마력 주입 주문서 시세(scrollKey별)와 한 장을 살 때 드는 페온의 골드 값 */
+/** 마력 주입 주문서 시세(scrollKey별) */
 export interface ScrollMarket {
   price: Record<string, number>;
-  pheon: number;
 }
 
 /** localStorage에 저장되는 전체 상태. React 이전 버전과 모양이 같다 */

@@ -86,8 +86,6 @@ const SCROLL_START: Record<(typeof SCROLL_PARTS)[number], number[]> = {
 export const SCROLL_PRICE: Record<string, number> = Object.fromEntries(
   SCROLL_PARTS.flatMap((part) => SCROLL_START[part].map((price, i) => [scrollKey(part, i + 1), price])),
 );
-/** 주문서 한 장을 살 때 드는 페온의 골드 값. API에 없어 2026-12-30 커뮤니티에 알려진 값으로 시작한다 */
-export const SCROLL_PHEON = 53237;
 
 // ---- 재련 ----
 export const REFINE_PARTS = ['무기', '완갑', '투구', '견갑', '상의', '하의', '장갑', '허리띠'];

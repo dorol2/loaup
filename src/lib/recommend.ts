@@ -54,7 +54,7 @@ export interface ScrollOffer {
   phase: number;
   lines: number[];
   gain: number; // 전투력 %
-  cost: number; // 페온 포함
+  cost: number;
   rate: number; // 전투력 1%당 골드. 오르지 않으면 Infinity
 }
 
@@ -64,8 +64,7 @@ export function scrollOffers(st: AppState, slot: number): ScrollOffer[] {
   return SCROLLS.map(([phase, lines], i) => {
     const s = now.s.map((x, j) => (j === slot ? [phase, 0, ...lines] : x));
     const gain = (infusionRatio(st.e, { ...now, s }, now) - 1) * 100;
-    const price = st.sc.price[scrollKey(scrollPart(slot)!, i + 1)] ?? 0;
-    const cost = price ? price + st.sc.pheon : 0;
+    const cost = st.sc.price[scrollKey(scrollPart(slot)!, i + 1)] ?? 0;
     return { slot, grade: i + 1, phase, lines, gain, cost, rate: gain > 1e-6 && cost ? cost / gain : Infinity };
   });
 }
@@ -115,7 +114,7 @@ export function candidates(st: AppState): Candidate[] {
     if (!x) return;
     add({
       id: `s${i}-${x.grade}-${st.s[i].join('.')}`, kind: '주문서', gainKind: 'infusion', tag: '확정', name: `${SLOTS[i][0]}에 ${x.grade}등급 주문서`, gain: x.gain, cost: x.cost,
-      tip: `${x.phase}위상, 페온 포함. 지금 옵션과 위상은 사라짐`,
+      tip: `${x.phase}위상. 지금 옵션과 위상은 사라짐`,
       apply: (p) => editCharacter(p, (c) => { c.s[i] = [x.phase, 0, ...x.lines]; }),
     });
   });

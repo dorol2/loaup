@@ -71,7 +71,7 @@ export function App() {
           <InfusionDetail st={st} input={app.state} update={update} />
           <BudgetPlan st={st} input={app.state} update={update} />
           <GoalTable st={st} input={app.state} update={update} />
-          <ScrollCompare st={st} input={app.state} update={update} />
+          <ScrollCompare st={st} />
         </main>
       )}
       {tab === 'refine' && (

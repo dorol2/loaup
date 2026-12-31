@@ -1,4 +1,4 @@
-import { ENV_FIELDS, SCROLL_PHEON, SCROLL_PRICE } from './data';
+import { ENV_FIELDS, SCROLL_PRICE } from './data';
 import { GEAR } from './polish';
 import { guessStat, isGuessedStat } from './power';
 import { MATERIAL_PRICE } from './refine';
@@ -39,7 +39,7 @@ const sample = (): AppState => ({
   budget: 1000000,
   gtype: 'a',
   gmod: '0',
-  sc: { price: { ...SCROLL_PRICE }, pheon: SCROLL_PHEON },
+  sc: { price: { ...SCROLL_PRICE } },
   h: demoCharacter(),
   mat: { price: [...MATERIAL_PRICE], own: MATERIAL_PRICE.map(() => 0) },
   coef: 3,

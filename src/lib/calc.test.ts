@@ -278,12 +278,12 @@ describe('주문서', () => {
     expect(gain[3]).toBeCloseTo(0, 9);
     expect([gain[0] > gain[1], gain[1] > gain[2], gain[2] > 0, gain[4] < 0, gain[5] < gain[4]]).toEqual([true, true, true, true, true]);
   });
-  it('가격에 페온을 더하고, 적용하면 그 슬롯이 주문서 값으로 바뀐다', () => {
+  it('거래소 가격으로 계산하고, 적용하면 그 슬롯이 주문서 값으로 바뀐다', () => {
     const slotted = at([1, 5000, 20, 20, 20]);
-    const now = { ...slotted, base: characterOf(slotted), sc: { price: { 목걸이4: 200000 }, pheon: 50000 } };
-    expect(scrollOffers(now, 2).map((x) => x.cost)).toEqual([0, 0, 0, 250000, 0, 0]);
+    const now = { ...slotted, base: characterOf(slotted), sc: { price: { 목걸이4: 200000 } } };
+    expect(scrollOffers(now, 2).map((x) => x.cost)).toEqual([0, 0, 0, 200000, 0, 0]);
     const x = candidates(now).find((c) => c.id.startsWith('s2-'))!;
-    expect([x.name, x.cost]).toEqual(['목걸이에 4등급 주문서', 250000]);
+    expect([x.name, x.cost]).toEqual(['목걸이에 4등급 주문서', 200000]);
     expect(applyCandidate(now, x).s[2]).toEqual(slot);
     expect(expectedPower(applyCandidate(now, x)).to).toBeCloseTo(3000 * (1 + x.gain / 100), 5);
   });
