@@ -132,6 +132,8 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 
 /* 전체 후보 */
 .candidates .act { width: 84px; }
+.candidates .fixed { color: var(--accent); font-weight: 600; }
+.candidates .undo { border: 0; background: none; min-height: 32px; padding: 0; font-size: 14px; font-weight: 400; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .candidates .slot td { width: auto; padding-bottom: 2px; border-bottom: 0; }
 .candidates .either td:first-child { padding-left: 16px; box-shadow: inset 3px 0 0 var(--line); }
 .candidates .pick { margin-right: 8px; color: var(--accent); font-size: 14px; }

@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
-import { gold, points, toPoints } from '../lib/format';
+import { gold, nf, points, toPoints } from '../lib/format';
 import { TAGS, applyById, grouped, isReady, type Candidate } from '../lib/recommend';
 import type { AppState, Tag } from '../lib/types';
 import type { Update } from '../useApp';
@@ -14,6 +14,9 @@ const TAG_HELP: Record<Tag, string> = {
 export function Candidates({ st, input, update }: { st: AppState; input: AppState; update: Update }) {
   const groups = useMemo(() => grouped(st), [st]);
   const cp = st.h.cp;
+  const [editing, setEditing] = useState(false);
+  const changed = Object.keys(st.h.ov).length;
+  const reset = (id?: string) => update((s) => ({ ...s, h: { ...s.h, ov: id ? Object.fromEntries(Object.entries(s.h.ov).filter(([k]) => k !== id)) : {} } }));
   const setOverride = (x: Candidate, field: 'g' | 'c', v: number) =>
     update((s) => ({ ...s, h: { ...s.h, ov: { ...s.h.ov, [x.id]: { ...s.h.ov[x.id], [field]: v } } } }));
   const freeSlot = st.h.eng.filter((x) => x[0] && x[2] < 7).sort((a, b) => a[2] - b[2])[0];
@@ -21,7 +24,7 @@ export function Candidates({ st, input, update }: { st: AppState; input: AppStat
   return (
     <Section
       title="전체 후보"
-      note="전투력 증가는 지금 전투력을 기준으로 오르는 점수입니다. 전투력 증가와 비용은 고칠 수 있고, 고친 값이 우선합니다. 게임의 아이템 비교 툴팁에 나오는 전투력 변화를 넣으면 가장 정확합니다. 값이 빈 항목은 순위에 들어가지 않습니다. 주입과 주문서를 둘 다 할 수 있는 슬롯은 한데 묶고, 더 싼 쪽을 기준으로 줄을 세웁니다. 적용을 누르면 그 단계를 올린 상태로 다시 계산합니다."
+      note="전투력 증가는 지금 전투력을 기준으로 오르는 점수입니다. 값이 빈 항목은 숫자를 넣기 전까지 순위에 들어가지 않습니다. 주입과 주문서를 둘 다 할 수 있는 슬롯은 한데 묶고, 더 싼 쪽을 기준으로 줄을 세웁니다. 적용을 누르면 그 단계를 올린 상태로 다시 계산합니다."
     >
       <div className="filters" id="tags" role="group" aria-label="보여 줄 방식">
         {TAGS.map((t) => (
@@ -48,6 +51,11 @@ export function Candidates({ st, input, update }: { st: AppState; input: AppStat
         />
         <span>연마도 추천에 넣기 <small>같은 부위, 같은 등급의 장비가 있어야 할 수 있음</small></span>
       </label>
+      <div className="btns" id="fix">
+        <button type="button" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? '고치기 끝내기' : '값 직접 고치기'}</button>
+        {changed > 0 && <button type="button" onClick={() => reset()}>고친 값 모두 되돌리기</button>}
+      </div>
+      {editing && <p className="note">게임의 아이템 비교 툴팁에 나오는 전투력 변화나 실제로 쓸 골드를 넣으세요. 고친 값은 시세가 바뀌어도 그대로 쓰니, 다시 계산하려면 되돌리세요.</p>}
       <table className="candidates">
         <thead><tr><th>할 일</th><th>전투력 증가</th><th>평균 비용 (골드)</th><th>1점당 골드</th><th><span className="sr">적용</span></th></tr></thead>
         <tbody id="all">
@@ -64,14 +72,16 @@ export function Candidates({ st, input, update }: { st: AppState; input: AppStat
                 )}
                 {group.map((x) => (
                     <tr key={x.id} className={group.length > 1 ? 'either' : undefined}>
-                      <td>{label(x) && <span className="pick">{label(x)}</span>}<b>{x.name}</b> <TagMark tag={x.tag} /><br /><span className="note">{x.kind} · {isReady(x) ? x.source : '입력 필요'} · {x.tip}</span></td>
+                      <td>{label(x) && <span className="pick">{label(x)}</span>}<b>{x.name}</b> <TagMark tag={x.tag} /><br /><span className="note">{x.kind} · {isReady(x) ? x.source : '입력 필요'} · {x.tip}</span>
+                        {st.h.ov[x.id] && <><br /><button type="button" className="undo" aria-label={`${x.name} 고친 값 되돌리기`} onClick={() => reset(x.id)}>고친 값 되돌리기</button></>}
+                      </td>
                       <td data-l="전투력">
-                        {x.custom != null ? `+${points(cp, x.gain)}` : (
+                        {x.custom != null || (isReady(x) && !editing) ? <span className={st.h.ov[x.id]?.g ? 'fixed' : undefined}>+{points(cp, x.gain)}</span> : (
                           <NumberField on="blur" aria-label={`${x.name} 전투력 증가`} id={`og-${x.id}`} value={x.gain ? +toPoints(cp, x.gain).toFixed(2) : null} onCommit={(v) => setOverride(x, 'g', (v / cp) * 100)} />
                         )}
                       </td>
                       <td data-l="골드">
-                        {x.custom != null ? gold(x.cost) : (
+                        {x.custom != null || (isReady(x) && !editing) ? <span className={st.h.ov[x.id]?.c ? 'fixed' : undefined}>{nf.format(Math.round(x.cost))}</span> : (
                           <NumberField on="blur" aria-label={`${x.name} 비용`} id={`oc-${x.id}`} value={x.cost ? Math.round(x.cost) : null} onCommit={(v) => setOverride(x, 'c', v)} />
                         )}
                       </td>
