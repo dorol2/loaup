@@ -76,6 +76,9 @@ export const linesValue = (env: Env, kind: SlotKind, lines: number[], phase: num
 export const infuseCost = (env: Env, kind: SlotKind, reforges = 0) =>
   INFUSE_GOLD[kind] + (CORES_PER_INFUSE * (kind === 'a' ? env.pa : env.pb)) / env.bundle + reforges * env.pc;
 
+/** 귀속 마력핵과 제어기만 쓸 때. 팔 수 없는 재료라 값을 0으로 보고 주입 골드만 든다 */
+export const boundEnv = (env: Env): Env => ({ ...env, pa: 0, pb: 0, pc: 0 });
+
 /** 운이 가장 나빠도 다음 위상에 오르는 주입 횟수 */
 export const maxTriesToNextPhase = (phase: number, xp = 0) => Math.max(1, Math.ceil((phaseNeed(phase) - xp) / phaseRates(phase)[1]));
 
@@ -197,7 +200,7 @@ export const goalTable = (env: Env, kind: SlotKind, reforges: number) =>
   GOALS.map(([count, minGrade, name]) => {
     const pay = Float64Array.from(TRIPLES, (t) => +(t.filter((i) => i < 10 && i % 5 >= minGrade).length >= count));
     const [p, used] = bestWithReforge(pay, reforges);
-    return { name, mean: 1 / p, unlucky: Math.max(1, Math.log(0.1) / Math.log(1 - p)), cost: infuseCost(env, kind, used) / p, used };
+    return { name, mean: 1 / p, unlucky: Math.max(1, Math.log(0.1) / Math.log(1 - p)), cost: infuseCost(env, kind, used) / p, bound: INFUSE_GOLD[kind] / p, cores: CORES_PER_INFUSE / p, used };
   });
 
 /** from에서 to위상까지 오르는 데 걸린 횟수가 n번일 확률 */
@@ -248,5 +251,5 @@ export function infuseUntil(env: Env, kind: SlotKind, slot: InfusionSlot, phase:
   for (let n = 0; n < end; n++) odds.forEach(([p], i) => { if (p < 1) tries += (at(i, n) - at(i + 1, n)) * (1 - p) ** n; });
   const last = odds.at(-1)![0];
   if (last < 1) tries += (1 - last) ** end / last;
-  return { tries, cost: tries * infuseCost(env, kind, used) };
+  return { tries, cost: tries * infuseCost(env, kind, used), bound: tries * INFUSE_GOLD[kind] };
 }

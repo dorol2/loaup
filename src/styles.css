@@ -138,9 +138,15 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 
 /* 마력 주입 자세히 */
 #mrank { margin-top: 14px; }
-.rank { display: grid; grid-template-columns: 62px minmax(0, 1fr) 92px; gap: 10px; align-items: center; padding: 4px 0; }
+.rank { display: grid; grid-template-columns: 62px minmax(0, 1fr) 76px 76px; gap: 10px; align-items: center; padding: 4px 0; }
 .rank b { font-weight: 600; }
-.rank span:last-child { text-align: right; }
+.rank span:nth-child(n + 3) { text-align: right; }
+.rank.head { color: var(--soft); font-size: 14px; }
+#mrank + .note, #percost + .note { margin-top: 10px; }
+#percost + .note { margin-bottom: 14px; }
+.rank b { white-space: nowrap; }
+#road small, #goal small, #scrolls td + td small { color: var(--soft); font-size: 13px; }
+@media (max-width: 480px) { .rank { grid-template-columns: 60px minmax(0, 1fr) 62px 56px; gap: 6px; } .rank.head { font-size: 13px; } }
 .track { height: 20px; display: flex; background: #efedf3; border-radius: 3px; overflow: hidden; }
 .track i { background: var(--accent); }
 .track i + i { background: var(--accent-light); }
@@ -234,3 +240,5 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
   .market { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .market label:first-child, .market button { grid-column: 1 / -1; }
 }
+
+#goal .name { background: none; }
