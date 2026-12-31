@@ -42,6 +42,7 @@ func run() error {
 	if project := env("GCP_PROJECT", ""); project != "" {
 		cfg.Store = NewFirestore(project)
 		cfg.CollectToken = env("COLLECT_TOKEN", "")
+		cfg.CollectKey = env("COLLECT_API_KEY", "")
 	}
 	srv := &http.Server{
 		Addr:              ":" + env("PORT", "8080"),

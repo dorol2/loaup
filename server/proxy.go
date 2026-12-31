@@ -53,13 +53,20 @@ type Config struct {
 	// 둘 다 있어야 시세를 모은다. 없으면 중계만 한다
 	Store        Store
 	CollectToken string
+	CollectKey   string // 시세 수집에만 쓰는 API 키. 비어 있으면 Key를 한도까지 함께 쓴다
+}
+
+// account는 API 키 하나와 그 키의 1분 한도다.
+type account struct {
+	key    string
+	budget *Window
 }
 
 type Proxy struct {
 	cfg      Config
 	mux      *http.ServeMux
 	cache    *Cache
-	budget   *Window
+	visitor  account
 	visitors *Visitors
 	prices   *Collector
 }
@@ -84,7 +91,7 @@ func NewProxy(cfg Config) *Proxy {
 	}
 	p := &Proxy{
 		cfg: cfg, mux: http.NewServeMux(), cache: NewCache(cacheBytes, cfg.Now),
-		budget: NewWindow(upstreamPerMinute, cfg.Now), visitors: NewVisitors(visitorPerMinute, cfg.Now),
+		visitor: account{cfg.Key, NewWindow(upstreamPerMinute, cfg.Now)}, visitors: NewVisitors(visitorPerMinute, cfg.Now),
 	}
 	// 사이트가 쓰는 주소만 연다. 나머지는 404
 	p.mux.HandleFunc("GET /armories/characters/{name}/{part}", p.armory)
@@ -92,7 +99,13 @@ func NewProxy(cfg Config) *Proxy {
 	p.mux.HandleFunc("GET /markets/options", p.marketOptions)
 	p.mux.HandleFunc("POST /markets/items", p.marketItems)
 	if cfg.Store != nil && cfg.CollectToken != "" {
-		p.prices = &Collector{store: cfg.Store, now: cfg.Now, call: p.callUpstream}
+		collector := p.visitor
+		if cfg.CollectKey != "" && cfg.CollectKey != cfg.Key {
+			collector = account{cfg.CollectKey, NewWindow(upstreamPerMinute, cfg.Now)}
+		}
+		p.prices = &Collector{store: cfg.Store, now: cfg.Now, call: func(ctx context.Context, path string, body []byte) ([]byte, error) {
+			return p.callUpstream(ctx, collector, path, body)
+		}}
 		p.mux.HandleFunc("GET /prices", p.priceList)
 		p.mux.HandleFunc("GET /prices/{name}", p.priceHistory)
 	}
@@ -174,7 +187,7 @@ func (p *Proxy) marketItems(w http.ResponseWriter, r *http.Request) {
 	}
 	body, _ := json.Marshal(q) // 정해진 항목만 다시 써서 보낸다. 캐시 키로도 쓴다
 	p.respond(w, r, "/markets/items "+string(body), marketTTL, func(ctx context.Context) ([]byte, error) {
-		raw, err := p.callUpstream(ctx, "/markets/items", body)
+		raw, err := p.callUpstream(ctx, p.visitor, "/markets/items", body)
 		if err == nil && p.prices != nil {
 			p.prices.Note(raw)
 		}
@@ -183,15 +196,15 @@ func (p *Proxy) marketItems(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *Proxy) serve(w http.ResponseWriter, r *http.Request, path string, body []byte, ttl time.Duration) {
-	p.respond(w, r, path+" "+string(body), ttl, func(ctx context.Context) ([]byte, error) { return p.callUpstream(ctx, path, body) })
+	p.respond(w, r, path+" "+string(body), ttl, func(ctx context.Context) ([]byte, error) { return p.callUpstream(ctx, p.visitor, path, body) })
 }
 
-// callUpstream은 전체 한도를 지키며 공식 API를 부른다. 시세 수집도 같은 한도를 나눠 쓴다.
-func (p *Proxy) callUpstream(ctx context.Context, path string, body []byte) ([]byte, error) {
-	if wait := p.budget.Take(); wait > 0 {
+// callUpstream은 그 키의 한도를 지키며 공식 API를 부른다.
+func (p *Proxy) callUpstream(ctx context.Context, a account, path string, body []byte) ([]byte, error) {
+	if wait := a.budget.Take(); wait > 0 {
 		return nil, &httpError{http.StatusTooManyRequests, wait}
 	}
-	return p.fetch(ctx, path, body)
+	return p.fetch(ctx, a, path, body)
 }
 
 // respond는 캐시에 있으면 그 값을, 없으면 load로 불러온 JSON을 준다.
@@ -251,7 +264,7 @@ func (p *Proxy) fail(w http.ResponseWriter, err error) {
 }
 
 // fetch는 공식 API를 한 번 부르고 JSON 응답을 준다.
-func (p *Proxy) fetch(ctx context.Context, path string, body []byte) ([]byte, error) {
+func (p *Proxy) fetch(ctx context.Context, a account, path string, body []byte) ([]byte, error) {
 	method := http.MethodGet
 	if body != nil {
 		method = http.MethodPost
@@ -261,7 +274,7 @@ func (p *Proxy) fetch(ctx context.Context, path string, body []byte) ([]byte, er
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Authorization", "bearer "+p.cfg.Key)
+	req.Header.Set("Authorization", "bearer "+a.key)
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -272,7 +285,7 @@ func (p *Proxy) fetch(ctx context.Context, path string, body []byte) ([]byte, er
 	}
 	defer res.Body.Close()
 	if res.Header.Get("X-RateLimit-Remaining") == "0" || res.StatusCode == http.StatusTooManyRequests {
-		p.budget.PauseUntil(resetTime(res.Header, p.cfg.Now()))
+		a.budget.PauseUntil(resetTime(res.Header, p.cfg.Now()))
 	}
 
 	switch res.StatusCode {

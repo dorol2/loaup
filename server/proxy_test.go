@@ -20,14 +20,16 @@ type fixture struct {
 	mu    sync.Mutex
 	now   time.Time
 	reply http.HandlerFunc
+	key   func(*http.Request) string // 이 요청에 붙어야 하는 키
 }
 
 func setup(t *testing.T) *fixture {
 	f := &fixture{t: t, now: time.Unix(1_800_000_000, 0)}
+	f.key = func(*http.Request) string { return "secret" }
 	f.reply = func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, `{"path":"`+r.URL.Path+`"}`) }
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.calls.Add(1)
-		if r.Header.Get("Authorization") != "bearer secret" {
+		if want := "bearer " + f.key(r); r.Header.Get("Authorization") != want {
 			t.Errorf("키가 붙지 않았다: %q", r.Header.Get("Authorization"))
 		}
 		f.reply(w, r)

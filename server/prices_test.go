@@ -295,6 +295,23 @@ func TestSearchesAreSaved(t *testing.T) {
 	}
 }
 
+func TestCollectorUsesItsOwnKey(t *testing.T) {
+	f, _, _ := collecting(t)
+	cfg := f.proxy.cfg
+	cfg.CollectKey = "collector"
+	f.proxy = NewProxy(cfg)
+	f.key = func(*http.Request) string { return "collector" }
+	f.do("POST", "/collect", "", token)
+	// 수집이 쓴 만큼 방문자 한도가 줄지 않아야 한다
+	f.key = func(*http.Request) string { return "secret" }
+	f.reply = func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, `[]`) }
+	for i := range upstreamPerMinute {
+		if w := f.do("GET", "/characters/a"+fmt.Sprint(i)+"/siblings", "", from(fmt.Sprintf("1.1.1.%d", i%3))); w.Code != 200 {
+			t.Fatal(i, w.Code)
+		}
+	}
+}
+
 func TestPricesAccess(t *testing.T) {
 	f, _, writes := collecting(t)
 	wrong := func(r *http.Request) { r.Header.Set("X-Collect-Token", "x") }
