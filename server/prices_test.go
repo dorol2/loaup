@@ -21,7 +21,7 @@ func fakeFirestore(t *testing.T) (*Firestore, *int) {
 			t.Error("토큰이 없다")
 		}
 		switch {
-		case strings.HasSuffix(r.URL.Path, "/databases/(default)/documents:batchGet"):
+		case strings.HasSuffix(r.URL.Path, "/databases/loaup-db/documents:batchGet"):
 			var q struct{ Documents []string }
 			json.NewDecoder(r.Body).Decode(&q)
 			var out []any
@@ -33,7 +33,7 @@ func fakeFirestore(t *testing.T) (*Firestore, *int) {
 				}
 			}
 			json.NewEncoder(w).Encode(out)
-		case strings.HasSuffix(r.URL.Path, "/databases/(default)/documents:commit"):
+		case strings.HasSuffix(r.URL.Path, "/databases/loaup-db/documents:commit"):
 			var q struct {
 				Writes []struct {
 					Update struct {
@@ -72,7 +72,7 @@ func fakeFirestore(t *testing.T) (*Firestore, *int) {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	fs := NewFirestore("p")
+	fs := NewFirestore("p", "loaup-db")
 	fs.base = srv.URL + "/v1/"
 	fs.token = func(context.Context) (string, error) { return "token", nil }
 	return fs, writes

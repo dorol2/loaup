@@ -10,6 +10,7 @@ REGION=asia-northeast3
 SERVICE=loaup-api
 SECRET=lostark-api-key
 COLLECT_SECRET=loaup-collect-token
+DB=loaup-db
 COLLECT_KEY=lostark-api-key-collect
 ACCOUNT="$SERVICE@$PROJECT.iam.gserviceaccount.com"
 ORIGINS="${ALLOWED_ORIGINS:-https://dorol2.github.io}"
@@ -36,13 +37,13 @@ echo "2/6 API 키 저장"
 if [[ "${2:-}" == "--new-key" ]] || ! has "$SECRET"; then ask_key "$SECRET" "방문자 조회용"; fi
 if [[ "${2:-}" == "--collect-key" ]]; then ask_key "$COLLECT_KEY" "시세 수집용"; fi
 
-echo "3/6 시세 저장소(Firestore) 만들기"
-if ! g firestore databases describe --database='(default)' >/dev/null 2>&1; then
-  g firestore databases create --database='(default)' --location="$REGION" --type=firestore-native
+echo "3/6 시세 저장소(Firestore $DB) 만들기"
+if ! g firestore databases describe --database="$DB" >/dev/null 2>&1; then
+  g firestore databases create --database="$DB" --location="$REGION" --type=firestore-native
 fi
 # 값으로 검색하지 않으므로 색인을 꺼 저장 용량을 아낀다
-for f in prices:min prices:recent daily:avg; do
-  g firestore indexes fields update "${f#*:}" --collection-group="${f%%:*}" --database='(default)' --disable-indexes --async >/dev/null \
+for f in market_prices:min market_prices:recent market_daily:avg; do
+  g firestore indexes fields update "${f#*:}" --collection-group="${f%%:*}" --database="$DB" --disable-indexes --async >/dev/null \
     || echo "  ${f} 색인을 끄지 못했습니다. 저장에는 문제가 없고, 다음 배포 때 다시 시도합니다."
 done
 # 스케줄러만 수집을 부르게 하는 임의의 암호. 처음 한 번만 만든다
@@ -69,7 +70,7 @@ echo "5/6 배포"
 g run deploy "$SERVICE" --source . --region "$REGION" --allow-unauthenticated --service-account "$ACCOUNT" \
   --min-instances 0 --max-instances 1 --concurrency 80 --cpu 1 --memory 256Mi --timeout 30 \
   --set-secrets "$SECRETS" \
-  --set-env-vars "^@^ALLOWED_ORIGINS=$ORIGINS@GCP_PROJECT=$PROJECT"
+  --set-env-vars "^@^ALLOWED_ORIGINS=$ORIGINS@GCP_PROJECT=$PROJECT@FIRESTORE_DB=$DB"
 
 URL=$(g run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')
 

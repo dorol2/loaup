@@ -11,7 +11,7 @@
 
 ## 시세 기록
 
-Cloud Scheduler가 10분마다 `POST /collect`를 부르면 시세를 읽어 Firestore에 저장합니다. 저장할 물건은 `prices.go`의 `watches`에서 정합니다(마력핵, 재련 재료, 에스더의 기운, 마력 주입 주문서, 보석, 5,000골드 이상인 유물 각인서로 50개쯤).
+Cloud Scheduler가 10분마다 `POST /collect`를 부르면 시세를 읽어 Firestore의 `loaup-db`에 저장합니다. 저장할 물건은 `prices.go`의 `watches`에서 정합니다(마력핵, 재련 재료, 에스더의 기운, 마력 주입 주문서, 보석, 5,000골드 이상인 유물 각인서로 50개쯤).
 
 | 주소 | 내용 |
 |---|---|
@@ -21,15 +21,16 @@ Cloud Scheduler가 10분마다 `POST /collect`를 부르면 시세를 읽어 Fir
 
 | 문서 | 내용 |
 |---|---|
-| `meta/items` | 10분마다 모으는 물건 목록 |
-| `meta/seen` | 방문자가 검색해서 기록이 남은 물건 목록(500개까지) |
-| `prices/{이름}_{날짜}` | 10분 단위 최저가 `min.t0930`, 최근 거래가 `recent.t0930` |
-| `daily/{이름}_{연도}` | 날짜별 평균 거래가 `avg.d0131` |
+| `market_items/tracked` | 10분마다 모으는 물건 목록 |
+| `market_items/searched` | 방문자가 검색해서 기록이 남은 물건 목록(500개까지) |
+| `market_prices/{이름}_{날짜}` | 10분 단위 최저가 `min.t0930`, 최근 거래가 `recent.t0930` |
+| `market_daily/{이름}_{연도}` | 날짜별 평균 거래가 `avg.d0131` |
 
 - 새 물건은 공식 API가 최근 일별 시세를 주면 그만큼 과거를 채웁니다. 10분마다 3개씩 채웁니다.
 - Firestore 무료 한도(하루 쓰기 2만 번, 읽기 5만 번) 안에 들도록 10분마다 모으는 물건은 90개까지, 검색 기록은 10분에 30개까지 저장하고, 조회 결과는 30분 동안 다시 씁니다.
 - 방문자가 거래소를 검색하면 그 결과도 메모리에 모았다가 다음 수집 때 저장합니다. 이미 10분마다 모으는 물건은 빼고, 캐시에서 준 결과는 다시 기록하지 않습니다. 그 전에 서버가 꺼지면 그만큼은 사라집니다.
 - 수집은 한 번에 공식 API를 20번쯤 부르고, 방문자와 같은 1분 90회 한도를 나눠 씁니다. `bash deploy.sh <프로젝트 ID> --collect-key`로 수집용 키를 따로 넣으면 한도도 따로 셉니다.
+- DB 이름은 `deploy.sh`의 `DB`에서 정하고, 서버에는 `FIRESTORE_DB`로 전달합니다.
 - `GCP_PROJECT`나 `COLLECT_TOKEN`이 없으면 수집 없이 중계만 합니다.
 - 멈추려면 `gcloud scheduler jobs pause loaup-collect --location asia-northeast3`
 

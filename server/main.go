@@ -40,7 +40,7 @@ func run() error {
 		Origins:  strings.Split(env("ALLOWED_ORIGINS", "https://dorol2.github.io"), ","),
 	}
 	if project := env("GCP_PROJECT", ""); project != "" {
-		cfg.Store = NewFirestore(project)
+		cfg.Store = NewFirestore(project, env("FIRESTORE_DB", "loaup-db"))
 		cfg.CollectToken = env("COLLECT_TOKEN", "")
 		cfg.CollectKey = env("COLLECT_API_KEY", "")
 	}

@@ -18,10 +18,10 @@ import (
 /*
 시세 기록. Cloud Scheduler가 10분마다 /collect를 부른다.
 
-	meta/items            10분마다 모으는 물건 목록(JSON)
-	meta/seen             방문자가 검색해서 기록이 남은 물건 목록(JSON)
-	prices/{이름}_{날짜}   그날의 10분 단위 최저가 min.t0930, 최근 거래가 recent.t0930
-	daily/{이름}_{연도}    날짜별 평균 거래가 avg.d0131
+	market_items/tracked            10분마다 모으는 물건 목록(JSON)
+	market_items/searched           방문자가 검색해서 기록이 남은 물건 목록(JSON)
+	market_prices/{이름}_{날짜}     그날의 10분 단위 최저가 min.t0930, 최근 거래가 recent.t0930
+	market_daily/{이름}_{연도}      날짜별 평균 거래가 avg.d0131
 
 방문자가 거래소를 검색하면 그 결과도 메모리에 모아 뒀다가 다음 수집 때 함께 저장한다.
 응답이 느려지지 않고, 하루에 쓰는 양도 정해 둘 수 있다. 서버가 그 전에 꺼지면 사라진다.
@@ -36,11 +36,11 @@ const (
 	notePerRun  = 30 // 검색 결과는 한 번에 이만큼만 저장한다. 누가 검색을 반복해도 하루 4,320번이다
 	maxNotes    = 300
 	maxSeen     = 500
-	seenDoc     = "meta/seen"
+	seenDoc     = "market_items/searched"
 	maxItems    = 90               // 하루 쓰기가 Firestore 무료 한도(2만 번)를 넘지 않게 막는다
 	priceTTL    = 30 * time.Minute // 하루 읽기가 무료 한도(5만 번)를 넘지 않게 한다
 	listTTL     = 5 * time.Minute
-	itemsDoc    = "meta/items"
+	itemsDoc    = "market_items/tracked"
 	pageSize    = 10
 	collectTime = 25 * time.Second
 )
@@ -117,9 +117,9 @@ type report struct {
 func slotKey(t time.Time) string { return t.Format("t1504") }
 func dayKey(t time.Time) string  { return t.Format("d0102") }
 func pricePath(name string, day time.Time) string {
-	return "prices/" + name + "_" + day.Format("20060102")
+	return "market_prices/" + name + "_" + day.Format("20060102")
 }
-func dailyPath(name string, year int) string { return fmt.Sprintf("daily/%s_%d", name, year) }
+func dailyPath(name string, year int) string { return fmt.Sprintf("market_daily/%s_%d", name, year) }
 
 // Run은 지금 시각 칸의 시세를 모아 저장한다. 같은 칸을 다시 부르면 아무것도 하지 않는다.
 // 일부만 읽었으면 읽은 것은 저장하고 오류를 돌려줘 스케줄러가 다시 부르게 한다.

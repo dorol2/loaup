@@ -32,9 +32,9 @@ type Firestore struct {
 	token      func(context.Context) (string, error)
 }
 
-func NewFirestore(project string) *Firestore {
+func NewFirestore(project, db string) *Firestore {
 	client := &http.Client{Timeout: 10 * time.Second}
-	root := "projects/" + project + "/databases/(default)/documents"
+	root := "projects/" + project + "/databases/" + db + "/documents"
 	return &Firestore{base: "https://firestore.googleapis.com/v1/", root: root, client: client, token: metadataToken(client)}
 }
 
