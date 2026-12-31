@@ -20,7 +20,7 @@ export function RoutePlan({ st, update }: { st: AppState; update: Update }) {
   return (
     <Section
       tint title="목표 전투력까지의 순서"
-      note="매번 1점당 골드가 가장 싼 것을 고른 순서입니다. 위에서 숨긴 방식과 값이 빈 후보는 빼고 계산합니다."
+      note="매번 1점당 골드가 가장 싼 것을 고른 순서입니다. 위에서 숨긴 방식과 값이 빈 후보는 빼고 계산합니다. 주문서는 슬롯을 통째로 바꾸므로, 나중에 덮어쓸 주입이나 주문서는 순서에서 뺍니다."
     >
       <div className="grid narrow">
         <label>목표 전투력<NumberField id="target" on="blur" value={target} onCommit={(v) => v > cp && set(v)} /></label>

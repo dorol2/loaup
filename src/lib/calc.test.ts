@@ -10,7 +10,7 @@ import { toggleFavorite, visit } from './people';
 import { dayRows, dayTicks, hourRows, kstDay, priceTicks, segments, versusWeek } from './history';
 import { sortRows, type MarketRow } from './api';
 import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
-import { applyCandidate, calibrate, candidates, expectedPower, keepPlan, routeTo, scrollOffers, undoLast } from './recommend';
+import { SCROLL_SLOTS, applyCandidate, bestScroll, calibrate, candidates, expectedPower, keepPlan, routeTo, scrollOffers, undoLast } from './recommend';
 import { refinePlan, refineRange } from './refine';
 import { characterOf, isEdited, loadState, memoOf, resetCharacter, withCharacter, withMemo } from './state';
 
@@ -153,6 +153,22 @@ describe('적용, 순서, 맞추기', () => {
     const sure = routeTo({ ...st, h: { ...st.h, hide: ['천장', '확률', '드롭'] } }, 3300);
     expect(sure.rows.every((x) => x.tag === '확정')).toBe(true);
   });
+  it('위상이 내려가는 주문서는 당장 올라도 추천하지 않는다', () => {
+    const low = SCROLL_SLOTS.flatMap((i) => scrollOffers(st, i)).filter((x) => x.drop && x.gain > 0 && x.cost);
+    expect(low.length).toBeGreaterThan(0);
+    expect(SCROLL_SLOTS.every((i) => !bestScroll(scrollOffers(st, i))?.drop)).toBe(true);
+  });
+  it('주문서로 덮어쓸 슬롯에는 그 전에 돈을 쓰지 않는다', () => {
+    const slot = (name: string) => /^(.*?)(?:에 \d등급 주문서| \d+→\d+위상)$/.exec(name)?.[1];
+    // 주입 재료가 싸면 주입이 먼저 뽑혀, 나중에 주문서로 덮는 경우가 생긴다
+    for (const start of [st, ...[0.02, 0.1, 0.3].map((k) => ({ ...st, e: { ...st.e, pa: st.e.pa * k, pb: st.e.pb * k, pc: st.e.pc * k } }))]) for (const k of [1.1, 1.2, 1.4]) {
+      const r = routeTo(start, st.h.cp * k);
+      const scrolls = r.rows.filter((x) => x.name.endsWith('주문서'));
+      for (const x of scrolls) expect(r.rows.slice(0, r.rows.indexOf(x)).some((y) => slot(y.name) === slot(x.name))).toBe(false);
+      expect(r.rows.reduce((n, x) => n + x.cost, 0)).toBeCloseTo(r.cost, 3);
+      expect(r.rows.at(-1)!.cp).toBeCloseTo(r.cp, 6);
+    }
+  }, 30000);
   it('게임에서 본 증가로 같은 종류를 맞춘다', () => {
     const next = calibrate(st, first(st, 'r2'), 9);
     expect((first(next, 'r2').gain / 100) * 3000).toBeCloseTo(9, 6);

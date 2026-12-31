@@ -52,6 +52,7 @@ export interface ScrollOffer {
   slot: number;
   grade: number;
   phase: number;
+  drop: number; // 지금보다 내려가는 위상 수
   lines: number[];
   gain: number; // 전투력 %
   cost: number;
@@ -65,13 +66,16 @@ export function scrollOffers(st: AppState, slot: number): ScrollOffer[] {
     const s = now.s.map((x, j) => (j === slot ? [phase, 0, ...lines] : x));
     const gain = (infusionRatio(st.e, { ...now, s }, now) - 1) * 100;
     const cost = st.sc.price[scrollKey(scrollPart(slot)!, i + 1)] ?? 0;
-    return { slot, grade: i + 1, phase, lines, gain, cost, rate: gain > 1e-6 && cost ? cost / gain : Infinity };
+    return { slot, grade: i + 1, phase, drop: Math.max(0, now.s[slot][0] - phase), lines, gain, cost, rate: gain > 1e-6 && cost ? cost / gain : Infinity };
   });
 }
 
-/** 1%당 가장 싼 주문서. 살 만한 것이 없으면 undefined */
+/**
+ * 1%당 가장 싼 주문서. 살 만한 것이 없으면 undefined.
+ * 위상이 내려가는 주문서는 당장 오르더라도 그동안 주입한 것을 다시 해야 하므로 추천하지 않는다
+ */
 export const bestScroll = (offers: ScrollOffer[]) =>
-  offers.reduce<ScrollOffer | undefined>((a, b) => (b.rate < (a?.rate ?? Infinity) ? b : a), undefined);
+  offers.filter((x) => !x.drop).reduce<ScrollOffer | undefined>((a, b) => (b.rate < (a?.rate ?? Infinity) ? b : a), undefined);
 
 /** 주문서를 썼을 때만큼의 전투력을 직접 주입으로 얻을 때 */
 export const directCost = (st: AppState, x: ScrollOffer) => infuseUntil(marginal(st), 'a', st.s[x.slot], x.phase, x.lines);
@@ -88,6 +92,7 @@ export function candidates(st: AppState): Candidate[] {
     out.push({ ...x, gain: o.g || x.gain * (k || 1), cost: o.c || x.cost, source });
   };
 
+  const scrolls = st.s.map((_, i) => (SCROLL_SLOTS.includes(i) && !h.bad.includes(i) ? bestScroll(scrollOffers(st, i)) : undefined));
   st.s.forEach((s, i) => {
     if (h.bad.includes(i)) return;
     const [name, kind] = SLOTS[i];
@@ -101,7 +106,7 @@ export function candidates(st: AppState): Candidate[] {
       id: `m${i}-${s.join('.')}`, kind: '마력 주입', gainKind: 'infusion', tag: canRise ? '천장' : '확률', source: '확률 기반',
       name: canRise ? `${name} ${phase}→${phase + 1}위상` : `${name} 옵션 다시 뽑기 50번`,
       gain: option + (canRise ? PHASE_STEP[kind] * e.ps! + scaled : 0), cost: n * infuseCost(e, kind),
-      tip: `평균 ${n}번 주입${canRise ? `, 천장 ${most}번 ${gold(most * infuseCost(e, kind))}` : ''}, 더 좋은 옵션만 저장`,
+      tip: `평균 ${n}번 주입${canRise ? `, 천장 ${most}번 ${gold(most * infuseCost(e, kind))}` : ''}, 더 좋은 옵션만 저장${scrolls[i] && scrolls[i]!.phase > phase ? '. 나중에 주문서를 쓰면 사라짐' : ''}`,
       // 옵션은 이만큼 주입했을 때의 평균 결과로 바꿔 둔다. 그대로 두면 다음 단계에서 같은 개선을 또 세게 된다
       apply: canRise
         ? (p) => editCharacter(p, (c) => { c.s[i] = [phase + 1, 0, ...averageLines(e, kind, lines, phase, option)]; })
@@ -110,11 +115,11 @@ export function candidates(st: AppState): Candidate[] {
   });
 
   SCROLL_SLOTS.forEach((i) => {
-    const x = h.bad.includes(i) ? undefined : bestScroll(scrollOffers(st, i));
+    const x = scrolls[i];
     if (!x) return;
     add({
       id: `s${i}-${x.grade}-${st.s[i].join('.')}`, kind: '주문서', gainKind: 'infusion', tag: '확정', name: `${SLOTS[i][0]}에 ${x.grade}등급 주문서`, gain: x.gain, cost: x.cost,
-      tip: `${x.phase}위상. 지금 옵션과 위상은 사라짐`,
+      tip: `${st.s[i][0]}위상 → ${x.phase}위상. 지금 옵션이 사라지는 손해를 뺀 값`,
       apply: (p) => editCharacter(p, (c) => { c.s[i] = [x.phase, 0, ...x.lines]; }),
     });
   });
@@ -224,27 +229,52 @@ const MAX_STEPS = 400;
 /** "무기 17→18단계"를 [무기, 17, 18, 단계]로 나눈다 */
 const parts = (name: string) => name.match(/^(.*?)(\d+)→(\d+)(.*)$/);
 
-/** 매번 1점당 골드가 가장 싼 후보를 골라 목표에 닿을 때까지 적용한 순서 */
+interface Step { x: Candidate; cost: number; points: number }
+/** 마력 주입과 주문서가 바꾸는 슬롯. 그 밖의 후보는 undefined */
+const infusionSlot = (x: Candidate) => /^[ms](\d+)-/.exec(x.id)?.[1];
+
+/**
+ * 주문서는 그 슬롯의 위상과 옵션을 통째로 바꾸므로 앞서 같은 슬롯에 한 주입이나 주문서는 헛돈이 된다.
+ * 그 단계를 빼고 오른 점수를 주문서에 합친 뒤, 1점당 골드가 더 비싼 단계보다 앞으로 옮긴다
+ */
+function addStep(steps: Step[], step: Step): Step[] {
+  const slot = infusionSlot(step.x);
+  const wasted = step.x.kind === '주문서' ? steps.filter((a) => infusionSlot(a.x) === slot) : [];
+  if (!wasted.length) return [...steps, step];
+  const left = steps.filter((a) => !wasted.includes(a));
+  const merged = { ...step, points: wasted.reduce((n, a) => n + a.points, step.points) };
+  const rate = (a: Step) => a.cost / a.points;
+  const at = left.findIndex((a) => rate(a) > rate(merged));
+  return at < 0 ? [...left, merged] : [...left.slice(0, at), merged, ...left.slice(at)];
+}
+
+/** 매번 1점당 골드가 가장 싼 후보를 골라 목표에 닿을 때까지 적용한 순서. 나중에 덮어쓸 단계는 뺀다 */
 export function routeTo(start: AppState, target: number): Route {
   let st = start;
-  let cost = 0;
-  const rows: RouteRow[] = [];
+  let steps: Step[] = [];
   for (let i = 0; i < MAX_STEPS && st.h.cp < target; i++) {
     const x = candidates(st).find((c) => c.apply && isReady(c));
     if (!x) break;
     const next = applyCandidate(st, x);
+    steps = addStep(steps, { x, cost: x.cost, points: next.h.cp - st.h.cp });
     st = { ...next, h: { ...next.h, plan: [] } };
-    cost += x.cost;
+  }
+  let total = 0;
+  let cp = start.h.cp;
+  const rows: RouteRow[] = [];
+  for (const { x, cost, points } of steps) {
+    total += cost;
+    cp += points;
     // 같은 부위를 이어서 올리면 한 줄로 합친다
     const last = rows.at(-1);
     const a = last && parts(last.name);
     const b = parts(x.name);
     if (last && a && b && x.kind !== '보석' && a[1] === b[1] && a[4] === b[4] && a[3] === b[2])
-      Object.assign(last, { name: `${a[1]}${a[2]}→${b[3]}${a[4]}`, count: last.count + 1, cost: last.cost + x.cost, total: cost, cp: st.h.cp });
-    else if (last && b && last.name === x.name) Object.assign(last, { count: last.count + 1, cost: last.cost + x.cost, total: cost, cp: st.h.cp });
-    else rows.push({ name: x.name, tag: x.tag, count: 1, cost: x.cost, total: cost, cp: st.h.cp });
+      Object.assign(last, { name: `${a[1]}${a[2]}→${b[3]}${a[4]}`, count: last.count + 1, cost: last.cost + cost, total, cp });
+    else if (last && b && last.name === x.name) Object.assign(last, { count: last.count + 1, cost: last.cost + cost, total, cp });
+    else rows.push({ name: x.name, tag: x.tag, count: 1, cost, total, cp });
   }
-  return { rows, cp: st.h.cp, cost, reached: st.h.cp >= target };
+  return { rows, cp: st.h.cp, cost: total, reached: st.h.cp >= target };
 }
 
 /** 게임에서 확인한 전투력 증가로 그 종류의 환산 배율을 맞춘다 */
