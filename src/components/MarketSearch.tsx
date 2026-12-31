@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { fetchTracked, MARKET_SORTS, type MarketCategory, type MarketRow, type MarketSort } from '../lib/api';
+import { loadItems, MAX_ITEMS, refreshed, saveItems, toggleItem } from '../lib/market';
 import { nf } from '../lib/format';
 import type { AppModel } from '../useApp';
 import { Section, Select } from './fields';
@@ -9,11 +10,36 @@ interface Query { codes: number[]; name: string; sort: MarketSort; page: number 
 interface Result { q: Query; rows: MarketRow[]; total: number; more: boolean }
 
 const price = (n: number) => (n > 0 ? nf.format(n) : '–');
+const FRESH = 10 * 60_000; // 중계 서버가 거래소 결과를 다시 쓰는 시간
 const errorText = (e: unknown) => (e instanceof Error ? e.message : '알 수 없는 오류가 났습니다.');
+
+function ItemRow({ row: x, fav, tracked, open, onOpen, onStar }: {
+  row: MarketRow; fav: boolean; tracked: boolean; open: boolean; onOpen: () => void; onStar: () => void;
+}) {
+  return (
+    <Fragment>
+      <tr className={tracked ? 'can' : undefined} onClick={tracked ? onOpen : undefined}>
+        <td className="name">
+          <div className="item">
+            <button type="button" className="star" aria-pressed={fav} aria-label={`${x.name} 즐겨찾기`} onClick={(e) => { e.stopPropagation(); onStar(); }}>{fav ? '★' : '☆'}</button>
+            {x.icon && <img src={x.icon} alt="" width={40} height={40} loading="lazy" referrerPolicy="no-referrer" data-g={x.grade} />}
+            <span>{tracked ? <button type="button" className="open" aria-expanded={open} onClick={(e) => { e.stopPropagation(); onOpen(); }}>{x.name}</button> : <b>{x.name}</b>}<br /><span className="note">{[x.grade, x.bundle > 1 && `${x.bundle}개 묶음`, x.left != null && x.left >= 0 && `거래 ${x.left}회 남음`].filter(Boolean).join(' · ')}</span></span>
+          </div>
+        </td>
+        <td>{x.min > 0 ? <b>{nf.format(x.min)}</b> : <span className="note">매물 없음</span>}</td>
+        <td>{price(x.recent)}</td>
+        <td>{price(x.yesterday)}</td>
+      </tr>
+      {open && <tr className="detail"><td colSpan={4}><PriceHistory name={x.name} now={x.min} /></td></tr>}
+    </Fragment>
+  );
+}
+
+const HEAD = <thead><tr><th>물건</th><th>최저가</th><th>최근 거래</th><th>전일 평균</th></tr></thead>;
 
 /** 거래소 시세 검색 */
 export function MarketSearch({ app, active }: { app: AppModel; active: boolean }) {
-  const { canLoad, marketCategories } = app;
+  const { canLoad, marketCategories, searchMarket } = app;
   const [cats, setCats] = useState<MarketCategory[]>([]);
   const [code, setCode] = useState(0); // 0은 전체
   const [name, setName] = useState('');
@@ -23,6 +49,10 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
   const [busy, setBusy] = useState(false);
   const [tracked, setTracked] = useState<string[]>([]);
   const [open, setOpen] = useState(''); // 기록을 펼친 물건
+  const [items, setItems] = useState(loadItems); // 즐겨찾는 물건
+  const [itemNote, setItemNote] = useState('');
+  const [reading, setReading] = useState(false);
+  const itemsAt = useRef(0); // 즐겨찾기 시세를 마지막으로 다시 찾은 때
   const turn = useRef(0); // 늦게 온 앞 검색이 새 결과를 덮지 않게 한다
 
   useEffect(() => {
@@ -36,12 +66,45 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
     if (active) void fetchTracked().then(setTracked);
   }, [active]);
 
+  useEffect(() => saveItems(items), [items]);
+
+  useEffect(() => {
+    if (!active || !canLoad || !items.length || Date.now() - itemsAt.current < FRESH) return;
+    itemsAt.current = Date.now();
+    setReading(true);
+    void Promise.allSettled(items.map(async (x) => refreshed(x, (await searchMarket([x.code], x.name, 'CURRENT_MIN_PRICE ASC', 1)).rows))).then((all) => {
+      const now = new Map(all.flatMap((r) => (r.status === 'fulfilled' ? [[r.value.id, r.value] as const] : [])));
+      setItems((list) => list.map((x) => now.get(x.id) ?? x)); // 그사이 넣거나 뺀 것은 그대로 둔다
+      const failed = all.length - now.size;
+      if (failed) itemsAt.current = 0; // 탭에 다시 오면 또 찾는다
+      setItemNote(failed ? `${failed}개는 시세를 새로 불러오지 못해 마지막으로 본 값입니다.` : '');
+      setReading(false);
+    });
+  }, [active, canLoad, items, searchMarket]);
+
+  const star = (x: MarketRow) => {
+    const next = toggleItem(items, x);
+    setItemNote(next === items ? `즐겨찾기는 ${MAX_ITEMS}개까지 넣을 수 있습니다.` : '');
+    if (!items.length) itemsAt.current = Date.now(); // 방금 찾은 시세라 다시 찾지 않는다
+    setItems(next);
+  };
+  const rowIn = (table: string) => (x: MarketRow) => {
+    const id = table + x.id;
+    return (
+      <ItemRow
+        key={x.id} row={x} fav={items.some((y) => y.id === x.id)} tracked={tracked.includes(x.name)}
+        open={open === id} onOpen={() => setOpen(open === id ? '' : id)} onStar={() => star(x)}
+      />
+    );
+  };
+  const row = rowIn('');
+
   const run = async (q: Query) => {
     const mine = ++turn.current;
     setBusy(true);
     setNote('찾는 중…');
     try {
-      const r = await app.searchMarket(q.codes, q.name, q.sort, q.page);
+      const r = await searchMarket(q.codes, q.name, q.sort, q.page);
       if (mine !== turn.current) return;
       setResult({ q, ...r });
       setOpen('');
@@ -62,7 +125,14 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
   const one = result && result.q.codes.length === 1;
   const last = result ? Math.min(10, Math.ceil(result.total / 10)) : 1;
   return (
-    <Section title="거래소 검색" note="지금 거래소에 올라온 최저가를 찾습니다. 시세는 최대 10분 늦을 수 있습니다. 경매장은 2부에서 없어져 보석도 거래소에서 거래합니다.">
+    <Section title="거래소 검색" note="지금 거래소에 올라온 최저가를 찾습니다. 시세는 최대 10분 늦을 수 있습니다. 경매장은 2부에서 없어져 보석도 거래소에서 거래합니다. 별을 누르면 즐겨찾기에 넣어 다음에 바로 볼 수 있습니다.">
+      {items.length > 0 && (
+        <div id="m-fav">
+          <h3>즐겨찾기</h3>
+          <div className="scroll"><table>{HEAD}<tbody aria-busy={reading}>{items.map(rowIn('fav:'))}</tbody></table></div>
+        </div>
+      )}
+      {itemNote && <p className="note" role="status" id="m-favnote">{itemNote}</p>}
       <form className="market" role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>
         <label>이름<input id="m-name" value={name} maxLength={30} autoComplete="off" enterKeyHint="search" placeholder="예: 원한, 10레벨, 주문서" onChange={(e) => setName(e.target.value)} /></label>
         <label>분류
@@ -84,29 +154,9 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
       {result && result.rows.length > 0 && (
         <div className="scroll">
           <table>
-            <thead><tr><th>물건</th><th>최저가</th><th>최근 거래</th><th>전일 평균</th></tr></thead>
+            {HEAD}
             <tbody id="m-rows" aria-busy={busy}>
-              {result.rows.map((x) => {
-                const has = tracked.includes(x.name);
-                const on = open === x.id;
-                const flip = () => setOpen(on ? '' : x.id);
-                return (
-                <Fragment key={x.id}>
-                <tr className={has ? 'can' : undefined} onClick={has ? flip : undefined}>
-                  <td className="name">
-                    <div className="item">
-                      {x.icon && <img src={x.icon} alt="" width={40} height={40} loading="lazy" referrerPolicy="no-referrer" data-g={x.grade} />}
-                      <span>{has ? <button type="button" className="open" aria-expanded={on} onClick={(e) => { e.stopPropagation(); flip(); }}>{x.name}</button> : <b>{x.name}</b>}<br /><span className="note">{[x.grade, x.bundle > 1 && `${x.bundle}개 묶음`, x.left != null && x.left >= 0 && `거래 ${x.left}회 남음`].filter(Boolean).join(' · ')}</span></span>
-                    </div>
-                  </td>
-                  <td>{x.min > 0 ? <b>{nf.format(x.min)}</b> : <span className="note">매물 없음</span>}</td>
-                  <td>{price(x.recent)}</td>
-                  <td>{price(x.yesterday)}</td>
-                </tr>
-                {on && <tr className="detail"><td colSpan={4}><PriceHistory name={x.name} now={x.min} /></td></tr>}
-                </Fragment>
-                );
-              })}
+              {result.rows.map(row)}
             </tbody>
           </table>
         </div>

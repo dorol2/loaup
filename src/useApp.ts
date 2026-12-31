@@ -153,7 +153,7 @@ export function useApp() {
     state, update, message, setMessage, busy, unread, roster, powers, powerNote, loadPowers, hasKey: !!key, canLoad: !!(key || PROXY), loadedName, saveKey, forgetKey, copyUnread,
     people, toggleFavorite: (name: string) => setPeople((list) => toggleFavorite(list, name)),
     marketCategories: useCallback(() => fetchCategories(key), [key]),
-    searchMarket: (codes: number[], name: string, sort: MarketSort, page: number) => searchItems(key, codes, name, sort, page),
+    searchMarket: useCallback((codes: number[], name: string, sort: MarketSort, page: number) => searchItems(key, codes, name, sort, page), [key]),
     loadCharacter: (name: string) => load(key, name, true),
     loadPrices: (force = true) => load(key, null, force),
   };

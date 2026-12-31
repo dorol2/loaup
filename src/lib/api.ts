@@ -222,7 +222,8 @@ const searchMarket = async (key: string, category: number, name: string, page = 
 const categories = async (key: string) => (await call<{ Categories?: Category[] }>(key, '/markets/options')).Categories ?? [];
 
 // ---- 거래소 검색 ----
-export interface MarketRow { id: string; name: string; grade: string; icon: string; bundle: number; left: number | null; min: number; recent: number; yesterday: number }
+/** code는 이 물건을 찾은 분류. 즐겨찾기 시세를 한 번에 다시 찾을 때 쓴다 */
+export interface MarketRow { id: string; code: number; name: string; grade: string; icon: string; bundle: number; left: number | null; min: number; recent: number; yesterday: number }
 export interface MarketCategory { code: number; name: string; subs: { code: number; name: string }[] }
 export const MARKET_SORTS = [['CURRENT_MIN_PRICE ASC', '최저가 낮은 순'], ['CURRENT_MIN_PRICE DESC', '최저가 높은 순'], ['YDAY_AVG_PRICE DESC', '전일 평균 높은 순'], ['GRADE DESC', '등급 높은 순']] as const;
 export type MarketSort = (typeof MARKET_SORTS)[number][0];
@@ -235,8 +236,8 @@ export const fetchCategories = async (key: string): Promise<MarketCategory[]> =>
 
 interface RawMarketRow extends MarketItem { Id?: number; Icon?: string; YDayAvgPrice?: number; TradeRemainCount?: number | null }
 
-const marketRow = (x: RawMarketRow): MarketRow => ({
-  id: `${x.Id ?? x.Name}-${x.Grade}-${x.TradeRemainCount}`, name: x.Name, grade: x.Grade ?? '', icon: /^https:\/\/cdn-lostark\.game\.onstove\.com\//.test(x.Icon ?? '') ? x.Icon! : '',
+const marketRow = (x: RawMarketRow, code: number): MarketRow => ({
+  code, id: `${x.Id ?? x.Name}-${x.Grade}-${x.TradeRemainCount}`, name: x.Name, grade: x.Grade ?? '', icon: /^https:\/\/cdn-lostark\.game\.onstove\.com\//.test(x.Icon ?? '') ? x.Icon! : '',
   bundle: x.BundleCount || 1, left: x.TradeRemainCount ?? null, min: x.CurrentMinPrice ?? 0, recent: x.RecentPrice ?? 0, yesterday: x.YDayAvgPrice ?? 0,
 });
 
@@ -248,7 +249,7 @@ export async function searchItems(key: string, codes: number[], name: string, so
   const [Sort, SortCondition] = sort.split(' ');
   const found = await Promise.all(codes.map((CategoryCode) =>
     call<{ TotalCount?: number; Items?: RawMarketRow[] } | null>(key, '/markets/items', { Sort, CategoryCode, ItemName: name, PageNo: page, SortCondition })));
-  const rows = found.flatMap((r) => (r?.Items ?? []).map(marketRow));
+  const rows = found.flatMap((r, i) => (r?.Items ?? []).map((x) => marketRow(x, codes[i])));
   if (codes.length > 1) sortRows(rows, sort);
   const total = found.reduce((n, r) => n + (r?.TotalCount ?? r?.Items?.length ?? 0), 0);
   return { rows, total, more: codes.length > 1 ? total > rows.length : page * 10 < total && page < 10 };

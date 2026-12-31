@@ -206,6 +206,14 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 /* 거래소 검색 */
 .market { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) auto; gap: 14px; align-items: end; margin: 14px 0 10px; }
 .item { display: flex; align-items: center; gap: 10px; }
+.item .star, .item .star[aria-pressed] { flex: none; min-width: 32px; min-height: 40px; border: 0; box-shadow: none; background: none; padding: 0; font-size: 18px; line-height: 1; color: var(--accent); }
+#m-fav { margin-bottom: 26px; }
+#m-fav tbody[aria-busy='true'] { opacity: .6; }
+@media (max-width: 480px) {
+  .item { gap: 6px; }
+  .item img { width: 28px; height: 28px; }
+  .item .star, .item .star[aria-pressed] { min-width: 24px; margin-left: -4px; }
+}
 .item img { flex: none; border-radius: 6px; background: #3a3646; }
 .pager { align-items: center; justify-content: center; }
 .can { cursor: pointer; }

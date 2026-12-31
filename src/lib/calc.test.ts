@@ -1,3 +1,4 @@
+import { MAX_ITEMS, refreshed, toggleItem } from './market';
 import { describe, expect, it } from 'vitest';
 import { boundEnv, goalTable, infuseCost, infuseUntil, lineValue, planBudget, rankSlots, triesToNextPhase } from './infusion';
 import { ENGRAVING_BASE, GEM_GAIN, GRADE_PROB, KIND_PROB, OPTION_NAMES, PHASE_STEP, POLISH, SUPPORT_BASE, phaseNeed, phaseRates } from './data';
@@ -576,5 +577,21 @@ describe('귀속 재료로 하는 마력 주입', () => {
     const [buy, bound] = [e, boundEnv(e)].map((x) => rankSlots(x, st.s, []));
     for (const x of bound) expect(x.rate).toBeGreaterThan(buy.find((y) => y.slot === x.slot)!.rate);
     expect(planBudget(boundEnv(e), st.s, [], 1e6).gain).toBeGreaterThan(planBudget(e, st.s, [], 1e6).gain);
+  });
+});
+
+describe('거래소 즐겨찾기', () => {
+  const row = (id: string, min = 100): MarketRow => ({ id, code: 1, name: id, grade: '유물', icon: '', bundle: 1, left: null, min, recent: min, yesterday: min });
+  it('누르면 뒤에 넣고, 다시 누르면 빼고, 가득 차면 그대로 둔다', () => {
+    const two = toggleItem(toggleItem([], row('a')), row('b'));
+    expect(two.map((x) => x.id)).toEqual(['a', 'b']);
+    expect(toggleItem(two, row('a', 5)).map((x) => x.id)).toEqual(['b']);
+    const full = Array.from({ length: MAX_ITEMS }, (_, i) => row('n' + i));
+    expect(toggleItem(full, row('z'))).toBe(full);
+    expect(toggleItem(full, row('n3'))).toHaveLength(MAX_ITEMS - 1);
+  });
+  it('이름이 비슷한 다른 물건이 아니라 같은 물건의 시세로 바꾸고, 없으면 매물 없음으로 둔다', () => {
+    expect(refreshed(row('a'), [row('ab', 7), row('a', 9)]).min).toBe(9);
+    expect(refreshed(row('a'), [row('ab', 7)])).toEqual({ ...row('a', 0) });
   });
 });
