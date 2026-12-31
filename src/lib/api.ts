@@ -256,7 +256,8 @@ export async function searchItems(key: string, codes: number[], name: string, so
 }
 
 // ---- 저장한 시세 (중계 서버) ----
-export interface PriceHistory { hours: { t: number; p: number }[]; days: { d: string; p: number }[] }
+/** slots는 10분 단위. 예전 서버에는 없다 */
+export interface PriceHistory { slots?: { t: number; p: number }[]; hours: { t: number; p: number }[]; days: { d: string; p: number }[] }
 
 /** 시세 기록이 있는 물건 이름. 서버가 없거나 아직 모으지 않으면 빈 목록이다 */
 export async function fetchTracked(): Promise<string[]> {

@@ -38,7 +38,7 @@ const (
 	maxSeen     = 500
 	seenDoc     = "market_items/searched"
 	maxItems    = 90               // 하루 쓰기가 Firestore 무료 한도(2만 번)를 넘지 않게 막는다
-	priceTTL    = 30 * time.Minute // 하루 읽기가 무료 한도(5만 번)를 넘지 않게 한다
+	priceTTL    = 10 * time.Minute // 새 기록이 쌓이는 간격. 한 물건을 읽을 때 문서 10개를 읽는다
 	listTTL     = 5 * time.Minute
 	itemsDoc    = "market_items/tracked"
 	pageSize    = 10
@@ -484,7 +484,7 @@ func (c *Collector) fill(ctx context.Context, item Item, slot time.Time, docs ma
 	return nil
 }
 
-type hourPoint struct {
+type timePoint struct {
 	Time  int64   `json:"t"` // 유닉스 초
 	Price float64 `json:"p"`
 }
@@ -497,7 +497,8 @@ type dayPoint struct {
 type history struct {
 	Name   string      `json:"name"`
 	Bundle int         `json:"bundle"`
-	Hours  []hourPoint `json:"hours"` // 최근 7일, 1시간마다 최저가의 중앙값
+	Slots  []timePoint `json:"slots"` // 최근 24시간, 10분마다 최저가 그대로
+	Hours  []timePoint `json:"hours"` // 최근 7일, 1시간마다 최저가의 중앙값
 	Days   []dayPoint  `json:"days"`  // 날짜별 평균 거래가
 }
 
@@ -521,8 +522,9 @@ func (c *Collector) History(ctx context.Context, name string) (h history, ok boo
 	if err != nil {
 		return h, false, err
 	}
-	h = history{Name: name, Bundle: items[i].Bundle, Hours: []hourPoint{}, Days: []dayPoint{}}
+	h = history{Name: name, Bundle: items[i].Bundle, Slots: []timePoint{}, Hours: []timePoint{}, Days: []dayPoint{}}
 	from := now.AddDate(0, 0, -hourlyDays)
+	fromSlot := now.Add(-24 * time.Hour)
 	for d := hourlyDays; d >= 0; d-- {
 		day := today.AddDate(0, 0, -d)
 		slots := docs[pricePath(name, day)].Num["min"]
@@ -530,12 +532,16 @@ func (c *Collector) History(ctx context.Context, name string) (h history, ok boo
 			at := day.Add(time.Duration(hour) * time.Hour)
 			var v []float64
 			for s := range 6 {
-				if p, ok := slots[slotKey(at.Add(time.Duration(s)*slotEvery))]; ok {
+				t := at.Add(time.Duration(s) * slotEvery)
+				if p, ok := slots[slotKey(t)]; ok {
 					v = append(v, p)
+					if t.After(fromSlot) {
+						h.Slots = append(h.Slots, timePoint{t.Unix(), p})
+					}
 				}
 			}
 			if len(v) > 0 && at.After(from) {
-				h.Hours = append(h.Hours, hourPoint{at.Unix(), median(v)})
+				h.Hours = append(h.Hours, timePoint{at.Unix(), median(v)})
 			}
 		}
 	}

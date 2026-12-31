@@ -1,11 +1,13 @@
 import type { PriceHistory } from './api';
 
 export interface DayRow { day: string; avg: number | null; change: number | null; low: number | null; high: number | null }
-export interface HourRow { t: number; price: number; change: number | null }
+export interface TimeRow { t: number; price: number; change: number | null }
 
 const KST = 9 * 60 * 60_000;
 /** 유닉스 초가 한국 시간으로 며칠인지. 보는 사람의 시간대와 상관없이 거래소 날짜에 맞춘다 */
 export const kstDay = (sec: number) => new Date(sec * 1000 + KST).toISOString().slice(0, 10);
+/** 한국 시간 09:30 */
+export const kstTime = (sec: number) => new Date(sec * 1000 + KST).toISOString().slice(11, 16);
 export const kstHour = (sec: number) => new Date(sec * 1000 + KST).getUTCHours();
 
 const change = (now: number | null, before: number | null | undefined) => (now && before ? (now / before - 1) * 100 : null);
@@ -25,9 +27,9 @@ export function dayRows({ hours, days }: PriceHistory): DayRow[] {
   }));
 }
 
-/** 시간별 표. 빠진 시간이 있으면 바로 앞 기록과 비교한다 */
-export const hourRows = ({ hours }: PriceHistory): HourRow[] =>
-  hours.map((x, i) => ({ t: x.t, price: x.p, change: change(x.p, hours[i - 1]?.p) })).reverse();
+/** 10분별, 시간별 표. 빠진 때가 있으면 바로 앞 기록과 비교한다 */
+export const timeRows = (points: Point[]): TimeRow[] =>
+  points.map((x, i) => ({ t: x.t, price: x.p, change: change(x.p, points[i - 1]?.p) })).reverse();
 
 /** 지금 최저가가 최근 7일 평균 거래가보다 몇 % 높은지. 기록이 3일보다 적으면 비교하지 않는다 */
 export function versusWeek(now: number, { days }: PriceHistory): number | null {
@@ -39,7 +41,6 @@ export function versusWeek(now: number, { days }: PriceHistory): number | null {
 // ---- 그래프 ----
 export interface Point { t: number; p: number }
 
-export const hourPoints = ({ hours }: PriceHistory): Point[] => hours;
 /** 날짜는 그날 0시(한국 시간)에 찍는다 */
 export const dayPoints = ({ days }: PriceHistory, last?: number): Point[] => {
   const from = last ? kstDay(Date.now() / 1000 - last * 86400) : '';
@@ -70,6 +71,14 @@ export function priceTicks(values: number[]): number[] {
   const first = Math.max(0, Math.floor(lo / step));
   const out: number[] = [];
   for (let i = first; out.length < 2 || out[out.length - 1] < hi; i++) out.push(+(i * step).toPrecision(12));
+  return out;
+}
+
+/** 하루 남짓한 그래프의 가로축 눈금. 한국 시간으로 딱 떨어지는 시각에 둔다 */
+export function hourTicks(from: number, to: number, max: number): number[] {
+  const step = 3600 * ([1, 2, 3, 6, 12].find((h) => (to - from) / 3600 / h <= max) ?? 24);
+  const out: number[] = [];
+  for (let t = Math.ceil((from + 9 * 3600) / step) * step - 9 * 3600; t <= to; t += step) out.push(t);
   return out;
 }
 

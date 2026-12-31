@@ -181,6 +181,14 @@ func TestCollectAndHistory(t *testing.T) {
 	if len(h.Hours) != 2 || h.Hours[0].Price != 115 || h.Hours[1].Price != 200 || h.Bundle != 10 {
 		t.Fatalf("시간별 중앙값 %+v", h)
 	}
+	// 10분 단위는 튄 값까지 그대로 준다
+	var slots []float64
+	for _, x := range h.Slots {
+		slots = append(slots, x.Price)
+	}
+	if fmt.Sprint(slots) != "[100 110 120 1 130 140 200]" || h.Slots[1].Time-h.Slots[0].Time != 600 {
+		t.Fatal("10분 단위", h.Slots)
+	}
 	if h.Hours[0].Time != time.Date(2026, 12, 31, 10, 0, 0, 0, kst).Unix() {
 		t.Fatal("시각", h.Hours[0].Time)
 	}

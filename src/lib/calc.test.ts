@@ -7,7 +7,7 @@ import { guessStat, infusionRatio, marginal, refineGain, refineRatio } from './p
 import { CORE_NAMES, corePower, gemSwap, parseCores } from './grid';
 import { GEAR, amount, gearGain, gearLines, gearRatio, itemLevel, polishEffects, parseBonus, parseItemLevel, readGear } from './polish';
 import { toggleFavorite, visit } from './people';
-import { dayRows, dayTicks, hourRows, kstDay, priceTicks, segments, versusWeek } from './history';
+import { dayRows, dayTicks, hourTicks, kstDay, kstTime, priceTicks, segments, timeRows, versusWeek } from './history';
 import { sortRows, type MarketRow } from './api';
 import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
 import { SCROLL_SLOTS, applyCandidate, bestScroll, grouped, calibrate, candidates, expectedPower, keepPlan, routeTo, scrollOffers, undoLast } from './recommend';
@@ -477,7 +477,7 @@ it('시세 기록을 한국 날짜로 묶고 빠진 날은 전날과 비교하�
   expect(r[0]).toEqual({ day: '2027-01-01', avg: null, change: null, low: 80, high: 100 });
   expect(r[1].change).toBeCloseTo(10);
   expect(r[2].change).toBeNull();
-  expect(hourRows(h).map((x) => x.change && Math.round(x.change))).toEqual([-20, 11, null]);
+  expect(timeRows(h.hours).map((x) => x.change && Math.round(x.change))).toEqual([-20, 11, null]);
   const recent = [1, 2, 3].map((n) => ({ d: kstDay(Date.now() / 1000 - n * 86400), p: 100 }));
   expect(versusWeek(90, { hours: [], days: recent })).toBeCloseTo(-10);
   expect(versusWeek(90, { hours: [], days: recent.slice(1) })).toBeNull();
@@ -648,4 +648,11 @@ describe('쓸 골드에 맞춘 조합', () => {
     expect(slots.length).toBeGreaterThan(3);
   });
   it('골드가 없으면 빈 조합이다', () => expect(spend(st, 0)).toMatchObject({ rows: [], cost: 0, cp: 3000 }));
+});
+
+it('하루 그래프의 눈금은 한국 시간으로 딱 떨어지는 시각이다', () => {
+  const at = (t: string) => Date.parse(t + ':00+09:00') / 1000;
+  const ticks = hourTicks(at('2026-12-31T04:40'), at('2027-01-01T04:40'), 5);
+  expect(ticks.map(kstTime)).toEqual(['06:00', '12:00', '18:00', '00:00']);
+  expect(hourTicks(at('2027-01-01T03:10'), at('2027-01-01T04:40'), 5).map(kstTime)).toEqual(['04:00']);
 });

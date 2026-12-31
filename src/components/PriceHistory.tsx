@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchHistory, type PriceHistory as History } from '../lib/api';
 import { nf } from '../lib/format';
-import { dayPoints, dayRows, hourPoints, hourRows, kstDay, kstHour, versusWeek } from '../lib/history';
+import { dayPoints, dayRows, kstDay, kstHour, kstTime, timeRows, versusWeek } from '../lib/history';
 import { PriceChart } from './PriceChart';
 
 const price = (n: number | null) => (n == null ? '–' : nf.format(+n.toFixed(1)));
@@ -18,7 +18,7 @@ function Change({ v }: { v: number | null }) {
 export function PriceHistory({ name, now }: { name: string; now: number }) {
   const [data, setData] = useState<History | null>(null);
   const [error, setError] = useState('');
-  const [by, setBy] = useState<'day' | 'hour' | 'all'>('day');
+  const [by, setBy] = useState<'slot' | 'day' | 'hour' | 'all'>('day');
   useEffect(() => {
     let alive = true;
     fetchHistory(name).then((h) => alive && setData(h), (e: unknown) => alive && setError(e instanceof Error ? e.message : '기록을 읽지 못했습니다.'));
@@ -29,21 +29,25 @@ export function PriceHistory({ name, now }: { name: string; now: number }) {
   const month = kstDay(Date.now() / 1000 - 30 * 86400);
   const long = data.days.some((x) => x.d < month); // 30일보다 오래된 기록이 있을 때만 전체를 따로 둔다
   const week = versusWeek(now, data);
+  const slots = data.slots ?? [];
+  const timed = by === 'slot' ? slots : by === 'hour' ? data.hours : null;
+  const timeText = (t: number) => `${dayText(kstDay(t))} ${by === 'slot' ? kstTime(t) : `${kstHour(t)}시`}`;
   const diff = week == null ? 0 : Math.round(week);
   return (
     <div className="history">
       <div className="btns">
+        {data.slots && <button type="button" aria-pressed={by === 'slot'} onClick={() => setBy('slot')}>10분별 (24시간)</button>}
         <button type="button" aria-pressed={by === 'hour'} onClick={() => setBy('hour')}>시간별 (7일)</button>
         <button type="button" aria-pressed={by === 'day'} onClick={() => setBy('day')}>날짜별 (30일)</button>
         {long && <button type="button" aria-pressed={by === 'all'} onClick={() => setBy('all')}>전체</button>}
         {week != null && <span>지금 최저가는 최근 7일 평균 거래가{diff === 0 ? '와 비슷합니다' : <>보다 <b>{Math.abs(diff)}% {diff > 0 ? '비쌉니다' : '쌉니다'}</b></>}</span>}
       </div>
-      {by === 'hour'
-        ? <PriceChart points={hourPoints(data)} maxGap={3 * 3600} title="시간별 최저가" label={(t) => `${dayText(kstDay(t))} ${kstHour(t)}시`} />
+      {timed
+        ? <PriceChart points={timed} maxGap={by === 'slot' ? 3600 : 3 * 3600} title={by === 'slot' ? '10분별 최저가' : '시간별 최저가'} label={timeText} />
         : <PriceChart points={dayPoints(data, by === 'day' ? 30 : undefined)} maxGap={86400} title="날짜별 평균 거래가" label={(t) => dayText(kstDay(t))} />}
       <div className="rows" tabIndex={0} role="region" aria-label={`${name} 시세 기록`}>
         <table>
-          {by !== 'hour' ? (
+          {!timed ? (
             <>
               <thead><tr><th>날짜</th><th>평균 거래가</th><th>전날보다</th><th>최저가 범위</th></tr></thead>
               <tbody>
@@ -61,8 +65,8 @@ export function PriceHistory({ name, now }: { name: string; now: number }) {
             <>
               <thead><tr><th>시각</th><th>최저가</th><th>앞 기록보다</th></tr></thead>
               <tbody>
-                {hourRows(data).map((x) => (
-                  <tr key={x.t}><td>{dayText(kstDay(x.t))} {kstHour(x.t)}시</td><td><b>{price(x.price)}</b></td><td><Change v={x.change} /></td></tr>
+                {timeRows(timed).map((x) => (
+                  <tr key={x.t}><td>{timeText(x.t)}</td><td><b>{price(x.price)}</b></td><td><Change v={x.change} /></td></tr>
                 ))}
               </tbody>
             </>

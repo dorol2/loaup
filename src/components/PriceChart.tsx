@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { nf } from '../lib/format';
-import { dayTicks, kstDay, priceTicks, segments, type Point } from '../lib/history';
+import { dayTicks, hourTicks, kstDay, kstHour, kstTime, priceTicks, segments, type Point } from '../lib/history';
 
 const H = 220;
 const TOP = 14;
@@ -27,6 +27,7 @@ export function PriceChart({ points, maxGap, title, label }: { points: Point[]; 
   const left = Math.max(...ticks.map((n) => text(n).length)) * 7.4 + 10;
   const right = 14;
   const [t0, t1] = [points[0].t, points[points.length - 1].t];
+  const short = t1 - t0 <= 2 * 86400 && maxGap < 86400;
   const [lo, hi] = [ticks[0], ticks[ticks.length - 1]];
   const x = (t: number) => left + ((t - t0) / (t1 - t0)) * (width - left - right);
   const y = (p: number) => TOP + (1 - (p - lo) / (hi - lo)) * (H - TOP - BOTTOM);
@@ -54,8 +55,8 @@ export function PriceChart({ points, maxGap, title, label }: { points: Point[]; 
             {ticks.map((n) => (
               <g key={n}><line className="grid" x1={left} x2={width - right} y1={y(n)} y2={y(n)} /><text x={left - 8} y={y(n) + 4} textAnchor="end">{text(n)}</text></g>
             ))}
-            {dayTicks(t0, t1, Math.max(2, Math.floor((width - left) / 64))).map((t) => (
-              <text key={t} x={Math.min(x(t), width - 16)} y={H - 6} textAnchor="middle">{shortDay(t)}</text>
+            {(short ? hourTicks : dayTicks)(t0, t1, Math.max(2, Math.floor((width - left) / 64))).map((t) => (
+              <text key={t} x={Math.max(left, Math.min(x(t), width - 16))} y={H - 6} textAnchor="middle">{!short || kstHour(t) === 0 && t1 - t0 > 6 * 3600 ? shortDay(t) : kstTime(t)}</text>
             ))}
             {pick && <line className="cross" x1={x(pick.t)} x2={x(pick.t)} y1={TOP} y2={H - BOTTOM} />}
             {segments(points, maxGap).map((s) => (s.length > 1
