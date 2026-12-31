@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { GRADE_NAMES, OPTION_NAMES, PHASES, REFINE_PARTS, SLOTS, optionName } from '../lib/data';
 import { nf } from '../lib/format';
-import { GEAR, GEAR_GRADES, LINE_STEPS, MAX_POLISH, gearLines, itemLevel, lineName, lineOptions, stageOf } from '../lib/polish';
+import { BONUS, GEAR, LINE_STEPS, MAX_POLISH, gearLines, gradesOf, itemLevel, lineName, lineOptions, stageOf } from '../lib/polish';
 import { expectedPower } from '../lib/recommend';
 import { characterOf, isEdited, resetCharacter, slotKey, withCharacter } from '../lib/state';
 import type { Character, PolishGear } from '../lib/types';
@@ -46,9 +46,17 @@ function PolishEdit({ part, value, sup, onPick }: { part: number; value: PolishG
   return (
     <>
       <div className="line">
-        <Select id={`d-pg-${part}`} aria-label={`${name} 등급`} value={value?.g ?? ''} options={[...(value ? [] : [['', '못 읽음'] as const]), ...GEAR_GRADES.map((g) => [g, g] as const)]} onPick={(g) => g && set(g, stage)} />
+        <Select id={`d-pg-${part}`} aria-label={`${name} 등급`} value={value?.g ?? ''} options={[...(value ? [] : [['', '못 읽음'] as const]), ...gradesOf(part).map((g) => [g, g] as const)]} onPick={(g) => g && set(g, stage)} />
         <Select id={`d-pn-${part}`} aria-label={`${name} 연마 단계`} value={stage} options={Array.from({ length: MAX_POLISH + 1 }, (_, n) => [n, `${n}단계`] as const)} onPick={(n) => set(value?.g ?? '전설', +n)} />
       </div>
+      {value && (
+        <div className="line">
+          <Select
+            id={`d-pb-${part}`} aria-label={`${name} 장비 기본 효과 추가`} value={value.b ?? 0}
+            options={[...new Set([...BONUS, value.b ?? 0])].map((b) => [b, b ? `기본 효과 +${b}%` : '추가 효과 없음'] as const)} onPick={(b) => onPick({ ...value, b: +b || undefined })}
+          />
+        </div>
+      )}
       {lines.map((id, k) => {
         const options = lineOptions(part, k);
         const kind = id == null ? -2 : id < 0 ? -1 : Math.floor(id / LINE_STEPS);
@@ -162,6 +170,7 @@ export function CharacterStatus({ app, children }: { app: AppModel; children: Re
                   <>
                     <b>{stageOf(g)}단계</b>
                     <i>{g.g} {nf.format(g.lv)}레벨</i>
+                    {!!g.b && <i>기본 효과 +{g.b}%</i>}
                     {gearLines(g).map((id, k) => <i key={k}>{lineText(i, k, id, c.sup)}</i>)}
                   </>
                 ) : <Unread />}
@@ -169,7 +178,7 @@ export function CharacterStatus({ app, children }: { app: AppModel; children: Re
             );
           })}
         </div>
-        {editing && <p className="note" style={{ marginTop: 8 }}>연마 효과 줄은 고대 장비에만 있습니다. 등급을 고대로 바꾸면 단계 수만큼 고를 수 있습니다. 고대 장비가 기본 효과를 3~10% 올려 주는 것은 아직 계산에 없습니다.</p>}
+        {editing && <p className="note" style={{ marginTop: 8 }}>연마 효과 줄은 고대와 에스더 장비에만 있고, 단계 수만큼 고를 수 있습니다. 기본 효과 +n%는 일부 장비에만 붙는 추가 효과입니다. 게임 설명대로 그 장비의 능력치를 n% 올려 계산하지만, 실제 전투력으로 확인한 값은 아닙니다.</p>}
 
         <h3>마력 주입</h3>
         <div className={editing ? 'cells wide' : 'cells'} id="v-inf">

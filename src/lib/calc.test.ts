@@ -4,7 +4,7 @@ import { ENGRAVING_BASE, GEM_GAIN, GRADE_PROB, KIND_PROB, OPTION_NAMES, PHASE_ST
 import { effects } from './effects';
 import { guessStat, infusionRatio, marginal, refineGain, refineRatio } from './power';
 import { CORE_NAMES, corePower, gemSwap, parseCores } from './grid';
-import { GEAR, amount, gearGain, gearLines, gearRatio, itemLevel, polishEffects, parseItemLevel, readGear } from './polish';
+import { GEAR, amount, gearGain, gearLines, gearRatio, itemLevel, polishEffects, parseBonus, parseItemLevel, readGear } from './polish';
 import { toggleFavorite, visit } from './people';
 import { dayRows, dayTicks, hourRows, kstDay, priceTicks, segments, versusWeek } from './history';
 import { sortRows, type MarketRow } from './api';
@@ -507,5 +507,44 @@ describe('연마 직접 고치기', () => {
     const to = (fx: (number | null)[]) => expectedPower(s2, { ...characterOf(s2), gear: s2.h.gear.map((x, i) => (i ? x : { ...now, fx })) }).to;
     expect(to([5])).toBeCloseTo(6000 * 1.003, 6); // 무기 공격력 0.6%의 절반
     expect(to([-1])).toBeCloseTo(6000, 6);
+  });
+});
+
+// 2026-12-31 공식 전투정보실에서 본 고대·에스더 장비(김뚜띠, 홀리은가비)
+describe('실제 고대 장비', () => {
+  const at = (n: string) => GEAR.findIndex((x) => x[0] === n);
+  it.each([
+    ['무기', 1865, 187707], ['무기', 1825, 150094], ['완갑', 1815, 139177], ['완갑', 1825, 147180], ['성물', 1825, 144265], ['인장', 1815, 133665], ['투구', 1820, 203111], ['견갑', 1815, 211292], ['상의', 1825, 167581],
+    ['하의', 1825, 182153], ['장갑', 1825, 250157], ['허리띠', 1820, 177132], ['목걸이', 1815, 225072], ['귀걸이 1', 1825, 206440], ['반지 1', 1820, 165323], ['팔찌', 1820, 217282],
+  ] as const)('기본 효과의 능력치가 같다 (%s %i레벨)', (n, lv, stat) => expect(Math.abs(amount(at(n), lv) / stat - 1)).toBeLessThan(0.0003));
+
+  const tip = (stage: number, lines: string, extra = '') =>
+    JSON.stringify({ a: { value: { x: '<FONT>기본 효과</FONT>', y: '무기 공격력 +1' } }, b: { value: { x: '추가 효과', y: extra } }, c: { value: { x: `[연마] ${stage}단계`, y: lines } }, d: { value: { x: '에스더 효과', y: '엘라 부여 4 단계 (최종)<BR>※ 연마 단계 증가 시 효과가 증가합니다.' } }, e: { value: '[장비 연마]' } });
+  const item = (type: string, grade: string, lv: number, stage: number, lines: string, extra?: string) => {
+    const t = tip(stage, lines, extra);
+    return { type, grade, lv, bonus: parseBonus(t), polish: parsePolish(t) };
+  };
+  it('연마 효과와 추가 효과를 모두 읽는다', () => {
+    const r = readGear([
+      item('무기', '에스더', 1865, 5, '기본 공격력 +600<BR>기본 공격력 +600<BR>무기 공격력 +1.20%<BR>기본 공격력 +600<BR>무기 공격력 +1.20%', '장비 기본 효과 +10.00%'),
+      item('완갑', '고대', 1825, 5, '힘 / 민첩 / 지능 +7020<BR>무기 공격력 +0.90%<BR>가호 +45<BR>힘 / 민첩 / 지능 +11700<BR>무기 공격력 +0.64%', '장비 기본 효과 +3.00%'),
+      item('성물', '고대', 1825, 5, '기본 공격력 +600<BR>기본 공격력 +600<BR>기본 공격력 +1800<BR>무력화 피해 +0.29%<BR>무기 공격력 +0.72%'),
+      item('투구', '고대', 1820, 4, '기본 공격력 +200<BR>기본 공격력 +200<BR>기본 공격력 +360<BR>힘 / 민첩 / 지능 +2340'),
+      item('견갑', '고대', 1820, 4, '기본 공격력 +200<BR>기본 공격력 +200<BR>무기 공격력 +0.26%<BR>힘 / 민첩 / 지능 +1820'),
+      item('귀걸이', '고대', 1825, 5, '기본 공격력 +200<BR>기본 공격력 +200<BR>숙련도 +15<BR>최대 마나 +7<BR>숙련도 +6'),
+    ]);
+    expect(r[0]).toEqual({ g: '에스더', lv: 1865, b: 10, fx: [7, 7, 13, 7, 13] });
+    expect(r[1]).toEqual({ g: '고대', lv: 1825, b: 3, fx: [18, 6, 6, 20, 10] });
+    expect(r[2]!.fx).toEqual([7, 7, 20, -1, 11]);
+    expect(r[at('투구')]).toEqual({ g: '고대', lv: 1820, fx: [7, 7, 18, 18] });
+    expect(r[at('견갑')]!.fx).toEqual([7, 7, 12, 16]);
+    expect(r[at('귀걸이 1')]!.fx).toEqual([7, 7, 6, -1, 1]);
+  });
+  it('추가 효과는 그 장비의 능력치만 올린다', () => {
+    const gear = GEAR.map(() => ({ g: '고대', lv: 1820 }));
+    const plus = gear.map((x, i) => (i ? x : { ...x, b: 10 }));
+    expect(gearRatio(plus, gear)).toBeCloseTo(1 + gearGain(gear, 0, 1820, 1820, 10) / 100, 9);
+    expect(gearGain(plus, 0, 1820, 1825)).toBeGreaterThan(gearGain(gear, 0, 1820, 1825));
+    expect(gearGain(plus, 0, 1820, 1820, 0)).toBeLessThan(0);
   });
 });

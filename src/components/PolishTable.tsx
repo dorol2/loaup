@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { gold, points, toPoints } from '../lib/format';
-import { GEAR, GEAR_GRADES, MAX_POLISH, gearGain, itemLevel, polishCost, stageOf } from '../lib/polish';
+import { BONUS, GEAR, MAX_POLISH, gearGain, gradesOf, itemLevel, polishCost, stageOf } from '../lib/polish';
 import type { AppState } from '../lib/types';
 import { NumberField, Section, Select } from './fields';
 
@@ -28,7 +28,7 @@ export function PolishTable({ st }: { st: AppState }) {
             <tbody id="polish">
               {rows.map((x) => (
                 <tr key={x.name}>
-                  <td className="name"><b>{x.name}</b><br /><span className="note">{x.now.g} {x.stage}단계, {x.now.lv}레벨</span></td>
+                  <td className="name"><b>{x.name}</b><br /><span className="note">{x.now.g} {x.stage}단계, {x.now.lv}레벨{!!x.now.b && `, 기본 효과 +${x.now.b}%`}</span></td>
                   <td>{x.left ? <b>+{points(cp, x.one)}</b> : '끝'}</td>
                   <td>{x.left ? <>+{points(cp, x.all)}<br /><span className="note">장비 {x.left}개</span></> : '–'}</td>
                   <td>{x.left ? (x.cost ? gold(x.cost) : '모름') : '–'}</td>
@@ -52,17 +52,19 @@ function GearSwap({ st }: { st: AppState }) {
   const [typed, setTyped] = useState<number | null>(null);
   const [grade, setGrade] = useState('유물');
   const [stage, setStage] = useState(0);
+  const [bonus, setBonus] = useState(0);
   const from = typed ?? gear[part]?.lv ?? 1750;
   const to = itemLevel(grade, stage);
-  const gain = from >= 1600 ? gearGain(gear, part, from, to) : 0;
+  const gain = from >= 1600 ? gearGain(gear, part, from, to, bonus) : 0;
   return (
     <>
       <h3>장비를 바꾸면</h3>
       <div className="grid">
-        <label>부위<Select id="p-part" value={part} options={GEAR.map(([n], i) => [i, n] as const)} onPick={(v) => { setPart(+v); setTyped(null); }} /></label>
+        <label>부위<Select id="p-part" value={part} options={GEAR.map(([n], i) => [i, n] as const)} onPick={(v) => { setPart(+v); setTyped(null); if (!gradesOf(+v).includes(grade)) setGrade('고대'); }} /></label>
         <label>지금 아이템 레벨<NumberField id="p-from" value={from} onCommit={setTyped} /></label>
-        <label>새 장비 등급<Select id="p-grade" value={grade} options={GEAR_GRADES.map((g) => [g, g] as const)} onPick={setGrade} /></label>
+        <label>새 장비 등급<Select id="p-grade" value={grade} options={gradesOf(part).map((g) => [g, g] as const)} onPick={setGrade} /></label>
         <label>새 장비 연마 단계<Select id="p-stage" value={stage} options={[0, 1, 2, 3, 4, 5].map((n) => [n, `${n}단계`] as const)} onPick={(v) => setStage(+v)} /></label>
+        <label>새 장비 추가 효과<Select id="p-bonus" value={bonus} options={BONUS.map((b) => [b, b ? `기본 효과 +${b}%` : '없음'] as const)} onPick={(v) => setBonus(+v)} /></label>
       </div>
       <p className="verdict" id="polishverdict" aria-live="polite">전투력 {toPoints(cp, gain) >= 0 ? '+' : ''}{points(cp, gain)}</p>
       <p>{GEAR[part][0]} {from}레벨 → {to}레벨</p>

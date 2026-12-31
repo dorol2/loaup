@@ -20,10 +20,14 @@ export const GEAR: [name: string, group: 0 | 1, stat: number][] = [
   ['목걸이', 1, 156500], ['귀걸이 1', 1, 135738], ['귀걸이 2', 1, 135738], ['반지 1', 1, 111784], ['반지 2', 1, 111784], ['팔찌', 1, 146917],
 ];
 
-export const GEAR_GRADES = ['영웅', '전설', '유물', '고대'];
+export const GEAR_GRADES = ['영웅', '전설', '유물', '고대', '에스더'];
+/** 이 부위에 있는 등급. 에스더는 무기뿐이다 */
+export const gradesOf = (part: number) => (part ? GEAR_GRADES.slice(0, 4) : GEAR_GRADES);
+/** 일부 장비에만 붙는 추가 효과 "장비 기본 효과 +n%" */
+export const BONUS = [0, 3, 6, 10];
 export const MAX_POLISH = 5;
-/** 등급별 0단계의 아이템 레벨. 5단계는 윗등급 0단계와 같다 */
-const BASE_LEVEL: Record<string, number> = { 영웅: 1725, 전설: 1750, 유물: 1775, 고대: 1800 };
+/** 등급별 0단계의 아이템 레벨. 고대까지는 5단계가 윗등급 0단계와 같다. 에스더는 5단계(1865레벨)만 보고 거꾸로 셌다 */
+const BASE_LEVEL: Record<string, number> = { 영웅: 1725, 전설: 1750, 유물: 1775, 고대: 1800, 에스더: 1840 };
 /** 한 단계 연마에 드는 골드. [무기 공격력 부위, 나머지] */
 const COST: Record<string, [number, number]> = { 전설: [2500, 750], 유물: [5000, 1500], 고대: [15000, 4500] };
 
@@ -31,16 +35,16 @@ export const itemLevel = (grade: string, stage: number) => BASE_LEVEL[grade] + s
 export const stageOf = (g: PolishGear) => (g.lv - BASE_LEVEL[g.g]) / 5;
 export const polishCost = (part: number, grade: string) => COST[grade]?.[GEAR[part][1]] ?? 0;
 
-/** 아이템 레벨 lv일 때 이 부위의 기본 능력치 */
-export const amount = (part: number, lv: number) => GEAR[part][2] * STEP ** ((lv - 1750) / 5);
+/** 아이템 레벨 lv일 때 이 부위의 기본 능력치. bonus는 장비 기본 효과 추가 % */
+export const amount = (part: number, lv: number, bonus = 0) => GEAR[part][2] * STEP ** ((lv - 1750) / 5) * (1 + bonus / 100);
 
-/** part의 아이템 레벨을 to로 바꿨을 때 전투력 %. 못 읽은 부위는 같은 묶음의 평균 레벨로 본다 */
-export function gearGain(gear: (PolishGear | null)[], part: number, from: number, to: number): number {
+/** part의 아이템 레벨을 to로(다른 장비면 추가 효과도 bonus로) 바꿨을 때 전투력 %. 못 읽은 부위는 같은 묶음의 평균 레벨로 본다 */
+export function gearGain(gear: (PolishGear | null)[], part: number, from: number, to: number, bonus = gear[part]?.b): number {
   const group = GEAR.map((_, i) => i).filter((i) => GEAR[i][1] === GEAR[part][1]);
   const known = group.flatMap((i) => (i !== part && gear[i] ? [gear[i]!.lv] : []));
   const mean = known.length ? known.reduce((a, b) => a + b, 0) / known.length : from;
-  const total = group.reduce((s, i) => s + amount(i, i === part ? from : (gear[i]?.lv ?? mean)), ELSEWHERE[GEAR[part][1]]);
-  return (Math.sqrt(1 + (amount(part, to) - amount(part, from)) / total) - 1) * 100;
+  const total = group.reduce((s, i) => s + amount(i, i === part ? from : (gear[i]?.lv ?? mean), gear[i]?.b), ELSEWHERE[GEAR[part][1]]);
+  return (Math.sqrt(1 + (amount(part, to, bonus) - amount(part, from, gear[part]?.b)) / total) - 1) * 100;
 }
 
 /** 여러 부위를 한꺼번에 바꿨을 때의 전투력 비율. 원래 못 읽은 부위를 채운 것은 상승으로 치지 않는다 */
@@ -51,7 +55,10 @@ export function gearRatio(now: (PolishGear | null)[], base: (PolishGear | null)[
     const known = parts.flatMap((i) => base[i]?.lv ?? []);
     if (!known.length) continue;
     const mean = known.reduce((a, b) => a + b, 0) / known.length;
-    const total = (gear: (PolishGear | null)[]) => parts.reduce((s, i) => s + amount(i, (base[i] && gear[i]?.lv) || base[i]?.lv || mean), ELSEWHERE[group]);
+    const total = (gear: (PolishGear | null)[]) => parts.reduce((s, i) => {
+      const g = (base[i] && gear[i]) || base[i];
+      return s + amount(i, g?.lv ?? mean, g?.b);
+    }, ELSEWHERE[group]);
     ratio *= Math.sqrt(total(now) / total(base));
   }
   return ratio;
@@ -60,7 +67,8 @@ export function gearRatio(now: (PolishGear | null)[], base: (PolishGear | null)[
 /** 특수 효과(극대화·숙련도·가호·성흔) 1포인트의 전투력 % */
 export const SPECIAL_GAIN = 0.02;
 
-// ---- 고대 장비의 연마 효과 ----
+// ---- 고대·에스더 장비의 연마 효과 ----
+const hasLines = (g?: string) => g === '고대' || g === '에스더';
 /** 효과마다 있는 수치의 개수. 마지막은 번뜩임 */
 export const LINE_STEPS = 7;
 /** part의 k번째 줄(0부터)에 나올 수 있는 효과 */
@@ -72,9 +80,9 @@ export const lineName = (part: number, name: string, sup?: boolean) =>
 export const polishLineGain = (env: Env, name: string, v: number) =>
   name.startsWith('특수') ? v * SPECIAL_GAIN : name.startsWith('무기') ? v / 2 : name.startsWith('기본') ? (v / env.atk) * 100 : (v / env.stat) * 50;
 
-/** 고대 장비에 붙은 줄. 단계 수만큼 있고, 새로 생긴 줄은 -1이다 */
+/** 고대·에스더 장비에 붙은 줄. 단계 수만큼 있고, 새로 생긴 줄은 -1이다 */
 export const gearLines = (g: PolishGear | null | undefined): (number | null)[] =>
-  g?.g === '고대' ? Array.from({ length: Math.min(MAX_POLISH, Math.max(0, stageOf(g))) }, (_, k) => (g.fx && k in g.fx ? g.fx[k] : -1)) : [];
+  g && hasLines(g.g) ? Array.from({ length: Math.min(MAX_POLISH, Math.max(0, stageOf(g))) }, (_, k) => (g.fx && k in g.fx ? g.fx[k] : -1)) : [];
 
 /** 연마 효과가 원래보다 더해 준 전투력 %. 원래 못 읽은 줄은 비교하지 않는다 */
 export function lineChange(env: Env, part: number, now: PolishGear | null | undefined, base: PolishGear | null | undefined): number {
@@ -112,7 +120,7 @@ export const polishEffects = (gear: (PolishGear | null)[], sup?: boolean): Effec
 const KIND: Record<string, RegExp> = { 견갑: /견갑|어깨/ };
 
 /** 장비 목록에서 부위별 등급과 아이템 레벨을 찾는다. 등급과 레벨이 연마 단계로 맞아떨어지지 않으면 비운다 */
-export function readGear(items: { type: string; grade?: string; lv?: number; polish?: EffectLine[] }[]): (PolishGear | null)[] {
+export function readGear(items: { type: string; grade?: string; lv?: number; bonus?: number; polish?: EffectLine[] }[]): (PolishGear | null)[] {
   return GEAR.map(([name], part) => {
     const [type, nth] = name.split(' ');
     const x = items.filter((i) => (KIND[type] ?? new RegExp(type)).test(i.type))[nth ? +nth - 1 : 0];
@@ -120,13 +128,20 @@ export function readGear(items: { type: string; grade?: string; lv?: number; pol
     const g: PolishGear = { g: x.grade, lv: x.lv };
     const stage = stageOf(g);
     if (!(Number.isInteger(stage) && stage >= 0 && stage <= MAX_POLISH)) return null;
-    if (g.g === '고대' && stage > 0) {
+    if (x.bonus) g.b = x.bonus;
+    if (hasLines(g.g) && stage > 0) {
       const lines = readLines(part, x.polish ?? []);
       g.fx = Array.from({ length: stage }, (_, k) => lines[k] ?? null);
     }
     return g;
   });
 }
+
+/** 추가 효과 "장비 기본 효과 +6.00%"의 6. 없으면 undefined */
+export const parseBonus = (tooltip?: string) => {
+  const m = String(tooltip ?? '').replace(/<[^>]*>/g, ' ').match(/장비\s*기본\s*효과\s*\+?\s*([\d.]+)\s*%/);
+  return m ? +m[1] : undefined;
+};
 
 export const parseItemLevel = (tooltip?: string) => {
   const m = String(tooltip ?? '').replace(/<[^>]*>/g, ' ').match(/아이템\s*레벨\s*([\d,]+)/);

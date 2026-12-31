@@ -15,7 +15,7 @@ export function EffectSummary({ st }: { st: AppState }) {
   const before = new Map(effects(st.base ?? now, lines(st.base ?? now)).rows.map((x) => [x.name + x.pct, x.total]));
   const show = (n: number, pct: boolean) => nf.format(+n.toFixed(2)) + (pct ? '%' : '');
   const missing = [
-    !byLine && !st.h.fx.some((x) => x.src === '연마') && '연마 효과(고대 장비에만 있음)',
+    !byLine && !st.h.fx.some((x) => x.src === '연마') && '연마 효과(고대·에스더 장비에만 있음)',
     !st.h.fx.some((x) => x.src === '아크 그리드') && '아크 그리드',
     now.bad.length > 0 && '못 읽은 마력 주입 슬롯',
     skipped > 0 && `기본 공격력이 확인되지 않은 보석 ${skipped}개`,
