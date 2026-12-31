@@ -49,7 +49,7 @@ th:first-child, td:first-child { text-align: left; }
 .scroll td { white-space: nowrap; }
 
 /* 맨 위: 이름, 전투력, 탭 */
-.top { background: var(--tint); padding-top: clamp(18px, 2.4vw, 28px); }
+.top { background: var(--tint); padding-top: 8px; }
 .top > .in { padding: 0 max(4vw, 16px); max-width: calc(1180px + 2 * max(4vw, 16px)); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
 .id { flex: 1 1 340px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
 #charform { flex: 0 1 360px; display: flex; gap: 8px; }
@@ -60,7 +60,7 @@ h1 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.15; overflow-wrap: anyw
 #gain b, .bar .live b { font-size: 22px; color: var(--accent); }
 .bar .live { font-size: 16px; color: var(--accent); font-weight: 600; }
 #gain { color: var(--accent); font-weight: 600; margin-left: 12px; }
-.tabs { padding: 12px max(4vw, 16px) 0; background: var(--tint); border-bottom: 1px solid var(--line); }
+.tabs { padding: 0 max(4vw, 16px); margin-top: 12px; border-bottom: 1px solid var(--line); }
 .tabs .in { display: flex; gap: clamp(14px, 3vw, 32px); overflow-x: auto; }
 .tabs a { flex: none; min-height: 46px; padding: 10px 2px; color: var(--soft); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; }
 .tabs a:hover { color: var(--ink); }
@@ -189,19 +189,21 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 #people .star { padding: 0 4px 0 10px; color: var(--accent); }
 #people .who { padding: 0 12px 0 4px; }
 
-/* 왼쪽 메뉴 */
-.site { display: none; }
-@media (min-width: 1000px) {
-  .app { display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; }
-  .app > .top, .app > main { grid-column: 2; }
-  .top { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
-  .tabs { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 0; height: 100vh; overflow-y: auto; margin: 0; padding: 24px 12px; border: 0; border-right: 1px solid var(--line); background: var(--tint); }
-  .site { display: block; padding: 0 12px 14px; font-weight: 700; }
-  .tabs .in { flex-direction: column; gap: 2px; overflow: visible; }
-  .tabs a { min-height: 44px; padding: 9px 12px; border: 0; border-radius: 6px; }
-  .tabs a:hover { background: #efedf3; }
-  .tabs [aria-current] { background: #e9e5f2; color: var(--ink); }
-}
+/* 맨 위 메뉴 버튼과 왼쪽에서 열리는 메뉴 */
+.topbar { padding: 8px max(4vw, 16px) 0; background: var(--tint); }
+.topbar > .menu { margin-left: -10px; }
+.menu { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px; border: 0; background: none; color: var(--ink); font-weight: 600; }
+.menu:hover { background: #efedf3; }
+.side { width: 240px; max-width: 80vw; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-right: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.side::backdrop { background: rgb(40 36 52 / .4); }
+.side nav { display: flex; flex-direction: column; gap: 4px; min-height: 100%; padding: 12px; }
+.side .menu { align-self: flex-end; margin-bottom: 6px; }
+.side a { min-height: 44px; padding: 9px 12px; border-radius: 6px; color: var(--soft); text-decoration: none; font-weight: 600; }
+.side a:hover { color: var(--ink); background: var(--tint); }
+.side a[aria-current] { background: #e9e5f2; color: var(--ink); }
+.side[open] { animation: side .16s ease-out; }
+@keyframes side { from { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { .side[open] { animation: none; } }
 
 /* 거래소 검색 */
 .market { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) auto; gap: 14px; align-items: end; margin: 14px 0 10px; }

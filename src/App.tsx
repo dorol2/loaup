@@ -7,7 +7,7 @@ import { CharacterStatus } from './components/CharacterStatus';
 import { EffectSummary } from './components/EffectSummary';
 import { GemCompare } from './components/GemCompare';
 import { GoalTable } from './components/GoalTable';
-import { Header, Menu, TABS, type Tab } from './components/Header';
+import { Header, Side, TABS, type Tab } from './components/Header';
 import { InfusionDetail } from './components/InfusionDetail';
 import { MarketSearch } from './components/MarketSearch';
 import { Notes } from './components/Notes';
@@ -23,7 +23,7 @@ import { Settings } from './components/Settings';
 import { marginal } from './lib/power';
 import { useApp } from './useApp';
 
-const currentTab = (): Tab => TABS.find(([id]) => '#' + id === location.hash)?.[0] ?? 'me';
+const currentTab = (): Tab => location.hash === '#market' ? 'market' : TABS.find(([id]) => '#' + id === location.hash)?.[0] ?? 'me';
 
 function useTab(): Tab {
   const [tab, setTab] = useState(currentTab);
@@ -45,9 +45,9 @@ export function App() {
   const st = useDeferredValue(app.state);
   const { update } = app;
   return (
-    <div className="app">
-      <Header app={app} tab={tab} />
-      <Menu tab={tab} planned={app.state.h.plan.length} />
+    <>
+      <Side tab={tab} />
+      {tab !== 'market' && <Header app={app} tab={tab} />}
       {/* 고치는 중인 내용이 탭을 옮겨도 남도록 숨기기만 한다 */}
       <main hidden={tab !== 'me'}>
         <CharacterStatus app={app}>
@@ -89,6 +89,6 @@ export function App() {
           <Notes />
         </main>
       )}
-    </div>
+    </>
   );
 }
