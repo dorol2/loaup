@@ -51,6 +51,7 @@ var watches = []watch{
 	{"재련 재료", regexp.MustCompile(`^성장 ?재료`), "생명의", regexp.MustCompile(`^생명의 (파괴석|수호석)$`)},
 	{"재련 재료", regexp.MustCompile(`^성장 ?재료`), "위대한", regexp.MustCompile(`^위대한 (불씨|바늘)$`)},
 	{"재련 재료", regexp.MustCompile(`^성장 ?재료`), "루멘테르", regexp.MustCompile(`^루멘테르 융화 재료$`)},
+	{"에스더", regexp.MustCompile(`^성장 ?재료`), "에스더의 기운", regexp.MustCompile(`^에스더의 기운$`)},
 	{"주문서", regexp.MustCompile(`^주문서`), "마력 주입 주문서", regexp.MustCompile(`^\d등급 \S+ 마력 주입 주문서$`)},
 	{"보석", regexp.MustCompile(`^보석`), "", regexp.MustCompile(`^\d+레벨 \S+의 보석$`)},
 	{"각인서", regexp.MustCompile(`각인서`), "", regexp.MustCompile(`^유물 .+ 각인서$`)},

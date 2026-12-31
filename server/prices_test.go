@@ -103,7 +103,7 @@ func (m *market) serve(w http.ResponseWriter, r *http.Request) {
 		var all []row
 		switch q.CategoryCode {
 		case 1:
-			for i, n := range []string{"장신구 마력핵", "보구 마력핵", "생명의 파괴석", "생명의 수호석", "생명의 물약", "위대한 불씨", "위대한 바늘", "루멘테르 융화 재료"} {
+			for i, n := range []string{"장신구 마력핵", "보구 마력핵", "생명의 파괴석", "생명의 수호석", "생명의 물약", "위대한 불씨", "위대한 바늘", "루멘테르 융화 재료", "에스더의 기운"} {
 				all = append(all, mk(100+i, n, m.price))
 			}
 		case 2: // 남은 거래 횟수마다 따로 나온다
@@ -157,11 +157,11 @@ func (f *fixture) history(name string) (h history) {
 func TestCollectAndHistory(t *testing.T) {
 	f, m, writes := collecting(t)
 	w := f.do("POST", "/collect", "", token)
-	// 재료 7 + 주문서 18 + 보석 12 + 각인서 2
-	if want := `{"slot":"2026-12-31 10:00","saved":39,"filled":3}`; strings.TrimSpace(w.Body.String()) != want {
+	// 재료 8 + 주문서 18 + 보석 12 + 각인서 2
+	if want := `{"slot":"2026-12-31 10:00","saved":40,"filled":3}`; strings.TrimSpace(w.Body.String()) != want {
 		t.Fatal(w.Code, w.Body)
 	}
-	if n := f.calls.Load(); n != 17 { // 분류 1 + 재료 4 + 주문서 6 + 보석 2 + 각인서 1 + 과거 3
+	if n := f.calls.Load(); n != 18 { // 분류 1 + 재료 5 + 주문서 6 + 보석 2 + 각인서 1 + 과거 3
 		t.Fatal("공식 API 호출 수", n)
 	}
 	before := *writes
@@ -206,7 +206,7 @@ func TestCollectAndHistory(t *testing.T) {
 
 	var items []Item
 	json.Unmarshal(f.do("GET", "/prices", "").Body.Bytes(), &items)
-	if len(items) != 39 || !items[0].Filled || items[0].Group != "마력핵" {
+	if len(items) != 40 || !items[0].Filled || items[0].Group != "마력핵" {
 		t.Fatal(len(items), items)
 	}
 }
@@ -221,7 +221,7 @@ func TestDailyWritesStayFree(t *testing.T) {
 		f.advance(10 * time.Minute)
 	}
 	// 실제로는 80개쯤을 저장한다. 최대 개수에서도 하루 무료 한도 2만 번 안이어야 한다
-	if perItem := float64(*writes) / 39; perItem > 20000.0/maxItems {
+	if perItem := float64(*writes) / 40; perItem > 20000.0/maxItems {
 		t.Fatalf("물건 하나에 하루 %.0f번 쓴다", perItem)
 	}
 }
@@ -236,7 +236,7 @@ func TestPartialCollectIsRetried(t *testing.T) {
 		t.Fatal("읽은 것은 저장해야 한다", h)
 	}
 	m.fail = ""
-	if w := f.do("POST", "/collect", "", token); w.Code != 200 || !strings.Contains(w.Body.String(), `"saved":39`) {
+	if w := f.do("POST", "/collect", "", token); w.Code != 200 || !strings.Contains(w.Body.String(), `"saved":40`) {
 		t.Fatal("다시 부르면 마저 저장해야 한다", w.Code, w.Body)
 	}
 }

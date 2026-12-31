@@ -28,6 +28,7 @@ npm run build    # 타입 검사 후 dist/ 생성
 | `src/lib/polish.ts` | 연마 단계와 장비 등급이 올리는 전투력 |
 | `src/lib/effects.ts` | 장비·보석·아크 그리드 효과 합계 |
 | `src/lib/api.ts` | 로스트아크 오픈 API 호출, 캐시 |
+| `src/lib/history.ts` | 저장한 시세를 날짜별, 시간별 표로 정리 |
 | `src/lib/parse.ts` | 마력 주입, 보석 응답 해석 |
 | `src/lib/state.ts` | 상태 저장, 직접 고치기, 되돌리기 |
 | `src/components/` | 화면 |

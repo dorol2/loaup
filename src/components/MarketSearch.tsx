@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { MARKET_SORTS, type MarketCategory, type MarketRow, type MarketSort } from '../lib/api';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { fetchTracked, MARKET_SORTS, type MarketCategory, type MarketRow, type MarketSort } from '../lib/api';
 import { nf } from '../lib/format';
 import type { AppModel } from '../useApp';
 import { Section, Select } from './fields';
+import { PriceHistory } from './PriceHistory';
 
 interface Query { codes: number[]; name: string; sort: MarketSort; page: number }
 interface Result { q: Query; rows: MarketRow[]; total: number; more: boolean }
@@ -20,6 +21,8 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
   const [result, setResult] = useState<Result | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [tracked, setTracked] = useState<string[]>([]);
+  const [open, setOpen] = useState(''); // 기록을 펼친 물건
   const turn = useRef(0); // 늦게 온 앞 검색이 새 결과를 덮지 않게 한다
 
   useEffect(() => {
@@ -29,6 +32,10 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
     return () => { alive = false; };
   }, [active, canLoad, cats.length, marketCategories]);
 
+  useEffect(() => {
+    if (active) void fetchTracked().then(setTracked);
+  }, [active]);
+
   const run = async (q: Query) => {
     const mine = ++turn.current;
     setBusy(true);
@@ -37,6 +44,7 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
       const r = await app.searchMarket(q.codes, q.name, q.sort, q.page);
       if (mine !== turn.current) return;
       setResult({ q, ...r });
+      setOpen('');
       setNote('');
     } catch (e) {
       if (mine === turn.current) setNote(errorText(e));
@@ -72,24 +80,33 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
         <button className="primary" disabled={busy || !cats.length}>검색</button>
       </form>
       <p className="note" role="status" id="m-note">{note || (result && (result.total ? `${nf.format(result.total)}개 찾음${!one && result.more ? '. 전체에서는 분류마다 10개까지만 보여 줍니다. 분류를 고르면 더 볼 수 있습니다.' : ''}` : '찾은 물건이 없습니다. 이름을 줄이거나 분류를 바꿔 보세요.'))}</p>
+      {result?.rows.some((x) => tracked.includes(x.name)) && <p className="note">밑줄이 있는 물건을 누르면 그동안의 시세가 표로 나옵니다.</p>}
       {result && result.rows.length > 0 && (
         <div className="scroll">
           <table>
             <thead><tr><th>물건</th><th>최저가</th><th>최근 거래</th><th>전일 평균</th></tr></thead>
             <tbody id="m-rows" aria-busy={busy}>
-              {result.rows.map((x) => (
-                <tr key={x.id}>
+              {result.rows.map((x) => {
+                const has = tracked.includes(x.name);
+                const on = open === x.id;
+                const flip = () => setOpen(on ? '' : x.id);
+                return (
+                <Fragment key={x.id}>
+                <tr className={has ? 'can' : undefined} onClick={has ? flip : undefined}>
                   <td className="name">
                     <div className="item">
                       {x.icon && <img src={x.icon} alt="" width={40} height={40} loading="lazy" referrerPolicy="no-referrer" data-g={x.grade} />}
-                      <span><b>{x.name}</b><br /><span className="note">{[x.grade, x.bundle > 1 && `${x.bundle}개 묶음`, x.left != null && x.left >= 0 && `거래 ${x.left}회 남음`].filter(Boolean).join(' · ')}</span></span>
+                      <span>{has ? <button type="button" className="open" aria-expanded={on} onClick={(e) => { e.stopPropagation(); flip(); }}>{x.name}</button> : <b>{x.name}</b>}<br /><span className="note">{[x.grade, x.bundle > 1 && `${x.bundle}개 묶음`, x.left != null && x.left >= 0 && `거래 ${x.left}회 남음`].filter(Boolean).join(' · ')}</span></span>
                     </div>
                   </td>
                   <td>{x.min > 0 ? <b>{nf.format(x.min)}</b> : <span className="note">매물 없음</span>}</td>
                   <td>{price(x.recent)}</td>
                   <td>{price(x.yesterday)}</td>
                 </tr>
-              ))}
+                {on && <tr className="detail"><td colSpan={4}><PriceHistory name={x.name} now={x.min} /></td></tr>}
+                </Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -6,6 +6,7 @@ import { guessStat, infusionRatio, marginal, refineGain, refineRatio } from './p
 import { CORE_NAMES, corePower, gemSwap, parseCores } from './grid';
 import { GEAR, amount, gearGain, itemLevel, parseItemLevel, readGear } from './polish';
 import { toggleFavorite, visit } from './people';
+import { dayRows, hourRows, kstDay, versusWeek } from './history';
 import { sortRows, type MarketRow } from './api';
 import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
 import { applyCandidate, calibrate, candidates, expectedPower, keepPlan, routeTo, scrollOffers, undoLast } from './recommend';
@@ -438,4 +439,21 @@ it('거래소 전체 검색은 매물이 없는 것을 맨 뒤에 둔다', () =>
   const row = (name: string, min: number, grade = '유물') => ({ name, min, grade, yesterday: min }) as MarketRow;
   const names = (s: Parameters<typeof sortRows>[1]) => sortRows([row('가', 0), row('나', 30, '고대'), row('다', 10)], s).map((x) => x.name).join('');
   expect([names('CURRENT_MIN_PRICE ASC'), names('CURRENT_MIN_PRICE DESC'), names('GRADE DESC')]).toEqual(['다나가', '나다가', '나가다']);
+});
+
+it('시세 기록을 한국 날짜로 묶고 빠진 날은 전날과 비교하지 않는다', () => {
+  const at = (s: string) => Date.parse(s + '+09:00') / 1000;
+  const h = {
+    hours: [{ t: at('2026-12-31T23:00'), p: 90 }, { t: at('2027-01-01T00:00'), p: 100 }, { t: at('2027-01-01T01:00'), p: 80 }],
+    days: [{ d: '2026-12-28', p: 50 }, { d: '2026-12-30', p: 100 }, { d: '2026-12-31', p: 110 }],
+  };
+  const r = dayRows(h);
+  expect(r.map((x) => x.day)).toEqual(['2027-01-01', '2026-12-31', '2026-12-30', '2026-12-28']);
+  expect(r[0]).toEqual({ day: '2027-01-01', avg: null, change: null, low: 80, high: 100 });
+  expect(r[1].change).toBeCloseTo(10);
+  expect(r[2].change).toBeNull();
+  expect(hourRows(h).map((x) => x.change && Math.round(x.change))).toEqual([-20, 11, null]);
+  const recent = [1, 2, 3].map((n) => ({ d: kstDay(Date.now() / 1000 - n * 86400), p: 100 }));
+  expect(versusWeek(90, { hours: [], days: recent })).toBeCloseTo(-10);
+  expect(versusWeek(90, { hours: [], days: recent.slice(1) })).toBeNull();
 });

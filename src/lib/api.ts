@@ -254,6 +254,22 @@ export async function searchItems(key: string, codes: number[], name: string, so
   return { rows, total, more: codes.length > 1 ? total > rows.length : page * 10 < total && page < 10 };
 }
 
+// ---- 저장한 시세 (중계 서버) ----
+export interface PriceHistory { hours: { t: number; p: number }[]; days: { d: string; p: number }[] }
+
+/** 시세를 모으고 있는 물건 이름. 서버가 없거나 아직 모으지 않으면 빈 목록이다 */
+export async function fetchTracked(): Promise<string[]> {
+  if (!PROXY) return [];
+  try {
+    return (await cached<string[]>('tracked', 60 * 60_000, false, async () => (await call<{ name: string }[]>('', '/prices')).map((x) => x.name))).data;
+  } catch {
+    return [];
+  }
+}
+
+/** 내 키를 쓰는 사람도 기록은 중계 서버에서 읽는다 */
+export const fetchHistory = (name: string) => call<PriceHistory>('', '/prices/' + encodeURIComponent(name));
+
 const GRADES = ['일반', '고급', '희귀', '영웅', '전설', '유물', '고대', '에스더'];
 /** 매물이 없는 것(0골드)은 어느 순서에서도 맨 뒤에 둔다 */
 export function sortRows(rows: MarketRow[], sort: MarketSort) {
