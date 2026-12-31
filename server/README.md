@@ -11,7 +11,7 @@
 
 ## 시세 기록
 
-Cloud Scheduler가 10분마다 `POST /collect`를 부르면 시세를 읽어 Firestore에 저장합니다. 저장할 물건은 `prices.go`의 `watches`에서 정합니다(마력핵, 재련 재료, 에스더의 기운, 마력 주입 주문서, 보석, 유물 각인서로 80개쯤).
+Cloud Scheduler가 10분마다 `POST /collect`를 부르면 시세를 읽어 Firestore에 저장합니다. 저장할 물건은 `prices.go`의 `watches`에서 정합니다(마력핵, 재련 재료, 에스더의 기운, 마력 주입 주문서, 보석, 5,000골드 이상인 유물 각인서로 50개쯤).
 
 | 주소 | 내용 |
 |---|---|

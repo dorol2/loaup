@@ -80,7 +80,8 @@ func fakeFirestore(t *testing.T) (*Firestore, *int) {
 
 type market struct {
 	price float64
-	fail  string // 이 이름으로 검색하면 503
+	book  float64 // 원한 각인서 값
+	fail  string  // 이 이름으로 검색하면 503
 }
 
 func (m *market) serve(w http.ResponseWriter, r *http.Request) {
@@ -119,7 +120,7 @@ func (m *market) serve(w http.ResponseWriter, r *http.Request) {
 				all = append(all, mk(300+lv, fmt.Sprintf("%d레벨 광휘의 보석", lv), m.price*float64(lv)))
 			}
 		case 4:
-			all = append(all, mk(400, "유물 원한 각인서", 0), mk(401, "유물 아드레날린 각인서", m.price))
+			all = append(all, mk(400, "유물 원한 각인서", m.book), mk(401, "유물 불굴 각인서", 20))
 		}
 		hit := []row{}
 		for _, x := range all {
@@ -137,7 +138,7 @@ func collecting(t *testing.T) (*fixture, *market, *int) {
 	fs, writes := fakeFirestore(t)
 	f.now = time.Date(2026, 12, 31, 10, 3, 0, 0, kst)
 	f.proxy = NewProxy(Config{Upstream: f.proxy.cfg.Upstream, Key: "secret", Origins: []string{site}, Now: f.proxy.cfg.Now, Store: fs, CollectToken: "t"})
-	m := &market{price: 100}
+	m := &market{price: 100, book: 95000}
 	f.reply = m.serve
 	return f, m, writes
 }
@@ -157,8 +158,8 @@ func (f *fixture) history(name string) (h history) {
 func TestCollectAndHistory(t *testing.T) {
 	f, m, writes := collecting(t)
 	w := f.do("POST", "/collect", "", token)
-	// 재료 8 + 주문서 18 + 보석 12 + 각인서 2
-	if want := `{"slot":"2026-12-31 10:00","saved":40,"filled":3,"noted":0}`; strings.TrimSpace(w.Body.String()) != want {
+	// 재료 8 + 주문서 18 + 보석 12 + 5천 골드 넘는 각인서 1
+	if want := `{"slot":"2026-12-31 10:00","saved":39,"filled":3,"noted":0}`; strings.TrimSpace(w.Body.String()) != want {
 		t.Fatal(w.Code, w.Body)
 	}
 	if n := f.calls.Load(); n != 18 { // 분류 1 + 재료 5 + 주문서 6 + 보석 2 + 각인서 1 + 과거 3
@@ -190,10 +191,6 @@ func TestCollectAndHistory(t *testing.T) {
 	if h := f.history("3등급 반지 마력 주입 주문서"); h.Hours[1].Price != 200 {
 		t.Fatal("남은 거래 횟수가 달라도 싼 쪽을 써야 한다", h.Hours)
 	}
-	if h := f.history("유물 원한 각인서"); len(h.Hours) != 0 && h.Hours[0].Price == 0 {
-		t.Fatal("매물이 없는데 0골드로 저장했다", h.Hours)
-	}
-
 	// 해가 바뀌어도 전날 평균은 작년 문서로 간다
 	f.advance(13*time.Hour + time.Minute)
 	m.price = 300
@@ -206,7 +203,7 @@ func TestCollectAndHistory(t *testing.T) {
 
 	var items []Item
 	json.Unmarshal(f.do("GET", "/prices", "").Body.Bytes(), &items)
-	if len(items) != 40 || !items[0].Filled || items[0].Group != "마력핵" {
+	if len(items) != 39 || !items[0].Filled || items[0].Group != "마력핵" {
 		t.Fatal(len(items), items)
 	}
 }
@@ -221,7 +218,7 @@ func TestDailyWritesStayFree(t *testing.T) {
 		f.advance(10 * time.Minute)
 	}
 	// 실제로는 80개쯤을 저장한다. 최대 개수에서도 하루 무료 한도 2만 번 안이어야 한다
-	if perItem := float64(*writes) / 40; perItem*maxItems+notePerRun*144 > 20000 {
+	if perItem := float64(*writes) / 39; perItem*maxItems+notePerRun*144 > 20000 {
 		t.Fatalf("물건 하나에 하루 %.0f번 쓴다", perItem)
 	}
 }
@@ -236,7 +233,7 @@ func TestPartialCollectIsRetried(t *testing.T) {
 		t.Fatal("읽은 것은 저장해야 한다", h)
 	}
 	m.fail = ""
-	if w := f.do("POST", "/collect", "", token); w.Code != 200 || !strings.Contains(w.Body.String(), `"saved":40`) {
+	if w := f.do("POST", "/collect", "", token); w.Code != 200 || !strings.Contains(w.Body.String(), `"saved":39`) {
 		t.Fatal("다시 부르면 마저 저장해야 한다", w.Code, w.Body)
 	}
 }
@@ -268,6 +265,18 @@ func TestSearchesAreSaved(t *testing.T) {
 		t.Fatal(w.Body)
 	}
 
+	// 5천 골드 아래 각인서는 모으지 않지만, 넘은 적이 있으면 떨어져도 계속 모은다
+	if w := f.do("GET", "/prices", ""); strings.Contains(w.Body.String(), "불굴") {
+		t.Fatal("싼 각인서를 모았다")
+	}
+	m.book = 3000
+	f.advance(time.Hour)
+	f.do("POST", "/collect", "", token)
+	f.advance(priceTTL)
+	if h := f.history("유물 원한 각인서"); h.Hours[len(h.Hours)-1].Price != 3000 {
+		t.Fatal("값이 떨어지자 기록이 끊겼다", h.Hours)
+	}
+
 	// 누가 검색을 퍼부어도 한 번에 저장하는 양은 정해져 있다
 	for i := range 400 {
 		f.proxy.prices.Note([]byte(fmt.Sprintf(`{"Items":[{"Id":%d,"Name":"물건 %d","CurrentMinPrice":5}]}`, i, i)))
@@ -278,7 +287,7 @@ func TestSearchesAreSaved(t *testing.T) {
 	f.advance(10 * time.Minute)
 	before := *writes
 	f.do("POST", "/collect", "", token)
-	if n := *writes - before; n > 40+notePerRun+5 { // 과거 채우기 3, 목록 2
+	if n := *writes - before; n > 39+notePerRun+5 { // 과거 채우기 3, 목록 2
 		t.Fatal("쓰기", n)
 	}
 	if n := len(f.proxy.prices.notes); n != maxNotes-notePerRun {

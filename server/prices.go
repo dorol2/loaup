@@ -53,17 +53,18 @@ type watch struct {
 	category *regexp.Regexp // 거래소 분류 이름
 	search   string
 	name     *regexp.Regexp // 검색 결과 중 저장할 이름
+	floor    float64        // 실제 거래가가 이 골드 이상인 것만 모은다. 한 번 넘으면 그 뒤로 싸져도 계속 모은다
 }
 
 var watches = []watch{
-	{"마력핵", regexp.MustCompile(`^성장 ?재료`), "마력핵", regexp.MustCompile(`^(장신구|보구) 마력핵$`)},
-	{"재련 재료", regexp.MustCompile(`^성장 ?재료`), "생명의", regexp.MustCompile(`^생명의 (파괴석|수호석)$`)},
-	{"재련 재료", regexp.MustCompile(`^성장 ?재료`), "위대한", regexp.MustCompile(`^위대한 (불씨|바늘)$`)},
-	{"재련 재료", regexp.MustCompile(`^성장 ?재료`), "루멘테르", regexp.MustCompile(`^루멘테르 융화 재료$`)},
-	{"에스더", regexp.MustCompile(`^성장 ?재료`), "에스더의 기운", regexp.MustCompile(`^에스더의 기운$`)},
-	{"주문서", regexp.MustCompile(`^주문서`), "마력 주입 주문서", regexp.MustCompile(`^\d등급 \S+ 마력 주입 주문서$`)},
-	{"보석", regexp.MustCompile(`^보석`), "", regexp.MustCompile(`^\d+레벨 \S+의 보석$`)},
-	{"각인서", regexp.MustCompile(`각인서`), "", regexp.MustCompile(`^유물 .+ 각인서$`)},
+	{"마력핵", regexp.MustCompile(`^성장 ?재료`), "마력핵", regexp.MustCompile(`^(장신구|보구) 마력핵$`), 0},
+	{"재련 재료", regexp.MustCompile(`^성장 ?재료`), "생명의", regexp.MustCompile(`^생명의 (파괴석|수호석)$`), 0},
+	{"재련 재료", regexp.MustCompile(`^성장 ?재료`), "위대한", regexp.MustCompile(`^위대한 (불씨|바늘)$`), 0},
+	{"재련 재료", regexp.MustCompile(`^성장 ?재료`), "루멘테르", regexp.MustCompile(`^루멘테르 융화 재료$`), 0},
+	{"에스더", regexp.MustCompile(`^성장 ?재료`), "에스더의 기운", regexp.MustCompile(`^에스더의 기운$`), 0},
+	{"주문서", regexp.MustCompile(`^주문서`), "마력 주입 주문서", regexp.MustCompile(`^\d등급 \S+ 마력 주입 주문서$`), 0},
+	{"보석", regexp.MustCompile(`^보석`), "", regexp.MustCompile(`^\d+레벨 \S+의 보석$`), 0},
+	{"각인서", regexp.MustCompile(`각인서`), "", regexp.MustCompile(`^유물 .+ 각인서$`), 5000},
 }
 
 // Item은 저장 중인 물건이다. 이름이 곧 식별자다. 거래소는 남은 거래 횟수마다 같은 물건을 따로 보여 주기 때문이다.
@@ -80,6 +81,7 @@ type Item struct {
 type quote struct {
 	Item
 	min, recent, avg float64
+	cheap            bool // 새로 모으기에는 싼 물건
 }
 
 type Collector struct {
@@ -92,6 +94,7 @@ type Collector struct {
 
 	noteMu sync.Mutex
 	notes  map[string]note // 방문자가 검색한 물건의 마지막 값
+	auto   map[string]bool // 10분마다 모으고 있는 물건
 
 	listMu    sync.Mutex
 	list      []Item // 기록이 있는 물건 전체
@@ -140,9 +143,13 @@ func (c *Collector) Run(ctx context.Context) (report, error) {
 
 	docs := map[string]Doc{}
 	changed := false
+	auto := map[string]bool{}
 	for _, q := range quotes {
 		i := slices.IndexFunc(items, func(x Item) bool { return x.Name == q.Name })
 		if i < 0 {
+			if q.cheap {
+				continue
+			}
 			if len(items) >= maxItems {
 				slog.Warn("저장할 물건이 너무 많아 건너뜁니다", "name", q.Name)
 				continue
@@ -150,6 +157,7 @@ func (c *Collector) Run(ctx context.Context) (report, error) {
 			items = append(items, q.Item)
 			i, changed = len(items)-1, true
 		}
+		auto[q.Name] = true
 		q.Filled = items[i].Filled
 		q.ID = items[i].ID // 남은 거래 횟수마다 ID가 다를 수 있어 처음 것을 쓴다
 		if items[i] != q.Item {
@@ -180,14 +188,17 @@ func (c *Collector) Run(ctx context.Context) (report, error) {
 		text, _ := json.Marshal(items)
 		docs[itemsDoc] = Doc{Text: string(text)}
 	}
-	noted, err := c.addNotes(ctx, docs)
+	c.noteMu.Lock()
+	c.auto = auto
+	c.noteMu.Unlock()
+	noted, saved, err := c.addNotes(ctx, docs)
 	if err != nil {
 		slog.Warn("검색 기록은 다음에 저장합니다", "error", err)
 	}
 	if err := c.store.Merge(ctx, docs); err != nil {
 		return r, err
 	}
-	r.Noted = len(noted)
+	r.Noted = saved
 	c.forget(noted)
 	if readErr == nil {
 		c.done = slot
@@ -210,10 +221,6 @@ func addSlot(docs map[string]Doc, q quote, slot time.Time) bool {
 	return true
 }
 
-func watched(name string) bool {
-	return slices.ContainsFunc(watches, func(x watch) bool { return x.name.MatchString(name) })
-}
-
 // Note는 방문자가 검색해서 공식 API에서 막 받은 결과를 기억해 둔다. 10분마다 모으는 물건은 이미 기록이 있어 뺀다.
 func (c *Collector) Note(raw []byte) {
 	var res marketPage
@@ -227,7 +234,7 @@ func (c *Collector) Note(raw []byte) {
 		c.notes = map[string]note{}
 	}
 	for _, q := range res.quotes("검색") {
-		if q.min <= 0 || watched(q.Name) {
+		if q.min <= 0 || c.auto[q.Name] {
 			continue
 		}
 		if _, ok := c.notes[q.Name]; ok || len(c.notes) < maxNotes {
@@ -237,7 +244,7 @@ func (c *Collector) Note(raw []byte) {
 }
 
 // addNotes는 기억해 둔 검색 결과를 저장할 문서에 더한다. 저장에 성공하면 forget으로 지운다.
-func (c *Collector) addNotes(ctx context.Context, docs map[string]Doc) ([]note, error) {
+func (c *Collector) addNotes(ctx context.Context, docs map[string]Doc) (handled []note, saved int, err error) {
 	c.noteMu.Lock()
 	var pick []note
 	for _, n := range c.notes {
@@ -248,15 +255,18 @@ func (c *Collector) addNotes(ctx context.Context, docs map[string]Doc) ([]note, 
 	}
 	c.noteMu.Unlock()
 	if len(pick) == 0 {
-		return nil, nil
+		return nil, 0, nil
 	}
 	seen, err := c.load(ctx, seenDoc)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	changed := false
-	out := pick[:0]
 	for _, n := range pick {
+		if c.auto[n.Name] { // 서버가 막 켜져 아직 모르던 사이에 검색된 물건
+			handled = append(handled, n)
+			continue
+		}
 		i := slices.IndexFunc(seen, func(x Item) bool { return x.Name == n.Name })
 		if i < 0 && len(seen) < maxSeen {
 			seen, changed = append(seen, n.Item), true
@@ -264,14 +274,15 @@ func (c *Collector) addNotes(ctx context.Context, docs map[string]Doc) ([]note, 
 		}
 		if i >= 0 {
 			addSlot(docs, n.quote, n.slot)
+			saved++
 		}
-		out = append(out, n) // 목록이 꽉 차 저장하지 못한 것도 잊는다
+		handled = append(handled, n) // 목록이 꽉 차 저장하지 못한 것도 잊는다
 	}
 	if changed {
 		text, _ := json.Marshal(seen)
 		docs[seenDoc] = Doc{Text: string(text)}
 	}
-	return out, nil
+	return handled, saved, nil
 }
 
 func (c *Collector) forget(saved []note) {
@@ -389,6 +400,7 @@ func (c *Collector) search(ctx context.Context, w watch, code int) ([]quote, err
 		}
 		for _, q := range res.quotes(w.group) {
 			if w.name.MatchString(q.Name) {
+				q.cheap = max(q.recent, q.avg) < w.floor
 				out = merge(out, q)
 			}
 		}
@@ -414,7 +426,7 @@ func (m marketPage) quotes(group string) (out []quote) {
 		if x.Name == "" || strings.Contains(x.Name, "/") { // 문서 이름에 쓸 수 없다
 			continue
 		}
-		out = merge(out, quote{Item{ID: x.ID, Name: x.Name, Group: group, Grade: x.Grade, Icon: x.Icon, Bundle: max(x.BundleCount, 1)}, x.CurrentMinPrice, x.RecentPrice, x.YDayAvgPrice})
+		out = merge(out, quote{Item{ID: x.ID, Name: x.Name, Group: group, Grade: x.Grade, Icon: x.Icon, Bundle: max(x.BundleCount, 1)}, x.CurrentMinPrice, x.RecentPrice, x.YDayAvgPrice, false})
 	}
 	return out
 }
