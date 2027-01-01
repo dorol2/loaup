@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchTracked, type Tracked } from '../../lib/api/market';
-import { REWARD_POWER } from '../../lib/data';
+import { RAID_CUTS, nextGoal } from '../../lib/data';
 import { gold, nf } from '../../lib/format';
 import { CORE, OWN_NAMES, isPlenty, setOwn, togglePlenty } from '../../lib/refine';
 import { reach, spend } from '../../lib/spend';
@@ -49,7 +49,7 @@ function Owned({ mat, icons, update }: { mat: Materials; icons: Icons; update: U
 /** 쓸 골드나 목표 전투력에 맞춘 가장 좋은 조합 */
 export function SpendPlan({ st, input, update }: { st: AppState; input: AppState; update: Update }) {
   const cp = st.h.cp;
-  const goal = (s: AppState) => (s.target && s.target > s.h.cp ? s.target : REWARD_POWER.find((x) => x > s.h.cp) ?? Math.ceil(s.h.cp / 500 + 1) * 500);
+  const goal = (s: AppState) => (s.target && s.target > s.h.cp ? s.target : nextGoal(s.h.cp));
   const power = st.seek === 'power';
   const target = goal(st);
   const r = useMemo(() => (power ? reach(st, target) : spend(st, st.budget)), [st, power, target]);
@@ -80,11 +80,11 @@ export function SpendPlan({ st, input, update }: { st: AppState; input: AppState
             : <NumberField id="spend" key="gold" aria-label="쓸 골드" on="blur" value={input.budget} onCommit={(budget) => set({ budget })} />}
           <div id="quick">
             {asPower
-              ? REWARD_POWER.map((x, i) => x > cp && <button key={x} type="button" aria-pressed={x === goal(input)} aria-label={`레이드 보상 ${i + 2}단계 ${nf.format(x)}`} onClick={() => set({ target: x })}>{nf.format(x)}</button>)
+              ? RAID_CUTS.map(([x, raid]) => x > cp && <button key={x} type="button" aria-pressed={x === goal(input)} onClick={() => set({ target: x })}>{raid} <b>{nf.format(x)}</b></button>)
               : QUICK.map((x) => <button key={x} type="button" aria-pressed={x === input.budget} onClick={() => set({ budget: x })}>{gold(x)}</button>)}
           </div>
           </div>
-          {asPower && <p className="note">버튼은 레이드 보상 단계별 전투력입니다.</p>}
+          {asPower && <p className="note">{RAID_CUTS.some(([x]) => x > cp) ? '버튼은 레이드 입장에 필요한 최소 전투력입니다.' : '모든 레이드의 최소 전투력을 넘었습니다. 목표를 직접 넣어 주세요.'}</p>}
           <Owned mat={input.mat} icons={icons} update={update} />
         </div>
         <div className="answer">
