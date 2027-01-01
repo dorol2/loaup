@@ -26,6 +26,7 @@ const (
 	cacheBytes        = 64 << 20
 	maxResponse       = 8 << 20
 	maxRequest        = 4 << 10
+	marketPages       = 100 // 한 쪽에 10개라 분류마다 1,000개까지
 )
 
 // 자료 종류별로 다시 쓰는 시간
@@ -181,7 +182,7 @@ func (p *Proxy) marketItems(w http.ResponseWriter, r *http.Request) {
 	var q marketQuery
 	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRequest)).Decode(&q)
 	if err != nil || !slices.Contains(marketSorts, q.Sort) || !slices.Contains(marketOrders, q.SortCondition) ||
-		q.CategoryCode <= 0 || q.PageNo < 1 || q.PageNo > 10 || utf8.RuneCountInString(q.ItemName) > 30 {
+		q.CategoryCode <= 0 || q.PageNo < 1 || q.PageNo > marketPages || utf8.RuneCountInString(q.ItemName) > 30 {
 		http.Error(w, "잘못된 요청입니다.", http.StatusBadRequest)
 		return
 	}

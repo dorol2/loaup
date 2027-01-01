@@ -241,18 +241,82 @@ const marketRow = (x: RawMarketRow, code: number): MarketRow => ({
   bundle: x.BundleCount || 1, left: x.TradeRemainCount ?? null, min: x.CurrentMinPrice ?? 0, recent: x.RecentPrice ?? 0, yesterday: x.YDayAvgPrice ?? 0,
 });
 
-/**
- * 거래소 검색. 분류가 여럿이면(전체) 분류마다 첫 쪽만 찾아 합친다. API는 분류 없이 검색할 수 없다.
- * more는 다음 쪽이 있거나, 전체 검색에서 다 담지 못한 결과가 있다는 뜻이다
- */
-export async function searchItems(key: string, codes: number[], name: string, sort: MarketSort, page: number): Promise<{ rows: MarketRow[]; total: number; more: boolean }> {
+const API_ROWS = 10; // 공식 API가 한 번에 주는 개수
+const API_PAGES = 100; // 중계 서버가 받는 마지막 쪽. 분류마다 1,000개까지 본다
+export const SEARCH_ROWS = 100; // 화면 한 쪽에 보여 주는 개수
+export interface SearchResult {
+  rows: MarketRow[];
+  total: number;
+  pages: number; // 볼 수 있는 마지막 쪽
+  missing: boolean; // 호출 한도 등으로 이 쪽의 일부를 못 불러왔는지
+}
+
+interface ApiPage { total: number; rows: MarketRow[] }
+/** 불러온 쪽. 다음 쪽을 보거나 되돌아갈 때 다시 부르지 않는다 */
+const apiPages = new Map<string, { at: number; page: Promise<ApiPage> }>();
+
+function apiPage(key: string, code: number, name: string, sort: MarketSort, page: number): Promise<ApiPage> {
+  const id = JSON.stringify([key, code, name, sort, page]);
+  const hit = apiPages.get(id);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.page;
+  if (apiPages.size > 500) apiPages.clear();
   const [Sort, SortCondition] = sort.split(' ');
-  const found = await Promise.all(codes.map((CategoryCode) =>
-    call<{ TotalCount?: number; Items?: RawMarketRow[] } | null>(key, '/markets/items', { Sort, CategoryCode, ItemName: name, PageNo: page, SortCondition })));
-  const rows = found.flatMap((r, i) => (r?.Items ?? []).map((x) => marketRow(x, codes[i])));
-  if (codes.length > 1) sortRows(rows, sort);
-  const total = found.reduce((n, r) => n + (r?.TotalCount ?? r?.Items?.length ?? 0), 0);
-  return { rows, total, more: codes.length > 1 ? total > rows.length : page * 10 < total && page < 10 };
+  const load = call<{ TotalCount?: number; Items?: RawMarketRow[] } | null>(key, '/markets/items', { Sort, CategoryCode: code, ItemName: name, PageNo: page, SortCondition })
+    .then((r) => ({ total: r?.TotalCount ?? r?.Items?.length ?? 0, rows: (r?.Items ?? []).map((x) => marketRow(x, code)) }));
+  apiPages.set(id, { at: Date.now(), page: load });
+  load.catch(() => apiPages.delete(id));
+  return load;
+}
+
+/**
+ * 거래소 검색. API는 분류 없이 찾을 수 없고 10개씩만 주므로 여러 번 불러 합친다.
+ * 분류가 여럿이면(전체) 분류마다 정렬된 목록을 앞에서부터 견주며, 이 쪽을 채우는 데 필요한 만큼만 더 부른다
+ */
+export async function searchItems(key: string, codes: number[], name: string, sort: MarketSort, page: number, size = SEARCH_ROWS): Promise<SearchResult> {
+  const first = await Promise.all(codes.map((code) => apiPage(key, code, name, sort, 1)));
+  const lists = first.map((x, i) => ({ code: codes[i], rows: [...x.rows], next: 2, last: Math.min(API_PAGES, Math.ceil(x.total / API_ROWS)) }));
+  const total = first.reduce((n, x) => n + x.total, 0);
+  const seen = first.reduce((n, x) => n + Math.min(x.total, API_PAGES * API_ROWS), 0);
+  const from = (page - 1) * size;
+  let missing = false;
+  let problem: unknown;
+  const settle = async (pages: Promise<ApiPage>[]) => (await Promise.allSettled(pages)).flatMap((r) => {
+    if (r.status === 'fulfilled') return r.value.rows;
+    missing = true;
+    problem = r.reason;
+    return [];
+  });
+  const load = (code: number, a: number, b: number) => Array.from({ length: Math.max(0, b - a + 1) }, (_, k) => apiPage(key, code, name, sort, a + k));
+
+  let rows: MarketRow[];
+  if (lists.length === 1) {
+    const a = from / API_ROWS + 1;
+    rows = await settle(load(lists[0].code, a, Math.min(lists[0].last, a + size / API_ROWS - 1)));
+  } else {
+    if (seen <= from + size) await Promise.all(lists.map(async (x) => { x.rows.push(...(await settle(load(x.code, 2, x.last)))); x.next = x.last + 1; }));
+    const at = lists.map(() => 0);
+    const before = compareRows(sort);
+    rows = [];
+    while (rows.length < from + size && !missing) {
+      const dry = lists.find((x, i) => at[i] >= x.rows.length && x.next <= x.last);
+      if (dry) {
+        const to = Math.min(dry.last, dry.next + 2);
+        dry.rows.push(...(await settle(load(dry.code, dry.next, to))));
+        dry.next = to + 1;
+        continue;
+      }
+      let best = -1;
+      lists.forEach((x, i) => { if (at[i] < x.rows.length && (best < 0 || before(x.rows[at[i]], lists[best].rows[at[best]]) < 0)) best = i; });
+      if (best < 0) break;
+      rows.push(lists[best].rows[at[best]++]);
+    }
+    if (missing) lists.forEach((x, i) => rows.push(...x.rows.slice(at[i]))); // 못 불러온 것이 있으면 가진 것이라도 보여 준다
+    rows = rows.slice(from, from + size);
+  }
+  if (!rows.length && problem) throw problem;
+  const ids = new Set<string>();
+  rows = rows.filter((x) => !ids.has(x.id) && ids.add(x.id));
+  return { rows: sortRows(rows, sort), total, pages: Math.max(1, Math.ceil(seen / size)), missing };
 }
 
 // ---- 저장한 시세 (중계 서버) ----
@@ -274,12 +338,12 @@ export async function fetchTracked(): Promise<Tracked[]> {
 export const fetchHistory = (name: string) => call<PriceHistory>('', '/prices/' + encodeURIComponent(name));
 
 const GRADES = ['일반', '고급', '희귀', '영웅', '전설', '유물', '고대', '에스더'];
+const rowValue = (x: MarketRow, sort: MarketSort) => (sort.startsWith('GRADE') ? GRADES.indexOf(x.grade) + 1 : sort.startsWith('YDAY') ? x.yesterday : x.min);
+/** API가 준 순서 그대로 견준다 */
+const compareRows = (sort: MarketSort) => (a: MarketRow, b: MarketRow) => (sort.endsWith('ASC') ? 1 : -1) * (rowValue(a, sort) - rowValue(b, sort));
 /** 매물이 없는 것(0골드)은 어느 순서에서도 맨 뒤에 둔다 */
-export function sortRows(rows: MarketRow[], sort: MarketSort) {
-  const value = (x: MarketRow) => (sort.startsWith('GRADE') ? GRADES.indexOf(x.grade) + 1 : sort.startsWith('YDAY') ? x.yesterday : x.min);
-  const sign = sort.endsWith('ASC') ? 1 : -1;
-  return rows.sort((a, b) => +!value(a) - +!value(b) || sign * (value(a) - value(b)));
-}
+export const sortRows = (rows: MarketRow[], sort: MarketSort) =>
+  rows.sort((a, b) => +!rowValue(a, sort) - +!rowValue(b, sort) || compareRows(sort)(a, b));
 
 interface CorePrice { price: number; bundle: number }
 

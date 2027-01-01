@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { fetchTracked, MARKET_SORTS, type MarketCategory, type MarketRow, type MarketSort } from '../lib/api';
+import { fetchTracked, MARKET_SORTS, SEARCH_ROWS, type MarketCategory, type MarketRow, type MarketSort, type SearchResult } from '../lib/api';
 import { addSearch, loadItems, loadSearches, MAX_ITEMS, refreshed, saveItems, saveSearches, toggleItem } from '../lib/market';
 import { nf } from '../lib/format';
 import type { AppModel } from '../useApp';
@@ -8,7 +8,7 @@ import { PriceHistory } from './PriceHistory';
 import { RecentSearch } from './RecentSearch';
 
 interface Query { codes: number[]; name: string; sort: MarketSort; page: number }
-interface Result { q: Query; rows: MarketRow[]; total: number; more: boolean }
+type Result = SearchResult & { q: Query }
 
 const price = (n: number) => (n > 0 ? nf.format(n) : '–');
 const FRESH = 10 * 60_000; // 중계 서버가 거래소 결과를 다시 쓰는 시간
@@ -36,6 +36,13 @@ function ItemRow({ row: x, fav, tracked, open, onOpen, onStar }: {
   );
 }
 
+/** "1,234개 찾음, 101~200번째" */
+function found({ q, rows, total, pages, missing }: Result): string {
+  const from = (q.page - 1) * SEARCH_ROWS;
+  return `${nf.format(total)}개 찾음` + (pages > 1 && rows.length ? `, ${nf.format(from + 1)}~${nf.format(from + rows.length)}번째` : '')
+    + (missing ? '. 조회가 많아 일부만 불러왔습니다. 1분 뒤 다시 검색하세요.' : '');
+}
+
 const HEAD = <thead><tr><th>물건</th><th>최저가</th><th>최근 거래</th><th>전일 평균</th></tr></thead>;
 
 /** 거래소 시세 검색 */
@@ -52,9 +59,11 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
   const [open, setOpen] = useState(''); // 기록을 펼친 물건
   const [items, setItems] = useState(loadItems); // 즐겨찾는 물건
   const [recent, setRecent] = useState(loadSearches); // 최근 검색
+  const [showItems, setShowItems] = useState(true); // 검색하면 결과가 바로 보이게 즐겨찾기를 접는다
   const [itemNote, setItemNote] = useState('');
   const [reading, setReading] = useState(false);
   const itemsAt = useRef(0); // 즐겨찾기 시세를 마지막으로 다시 찾은 때
+  const top = useRef<HTMLParagraphElement>(null); // 쪽을 넘기면 결과의 처음으로 간다
   const turn = useRef(0); // 늦게 온 앞 검색이 새 결과를 덮지 않게 한다
 
   useEffect(() => {
@@ -75,7 +84,7 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
     if (!active || !canLoad || !items.length || Date.now() - itemsAt.current < FRESH) return;
     itemsAt.current = Date.now();
     setReading(true);
-    void Promise.allSettled(items.map(async (x) => refreshed(x, (await searchMarket([x.code], x.name, 'CURRENT_MIN_PRICE ASC', 1)).rows))).then((all) => {
+    void Promise.allSettled(items.map(async (x) => refreshed(x, (await searchMarket([x.code], x.name, 'CURRENT_MIN_PRICE ASC', 1, 10)).rows))).then((all) => {
       const now = new Map(all.flatMap((r) => (r.status === 'fulfilled' ? [[r.value.id, r.value] as const] : [])));
       setItems((list) => list.map((x) => now.get(x.id) ?? x)); // 그사이 넣거나 뺀 것은 그대로 둔다
       const failed = all.length - now.size;
@@ -113,6 +122,8 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
       if (q.name && r.total) setRecent((list) => addSearch(list, q.name)); // 없는 이름은 남기지 않는다
       setOpen('');
       setNote('');
+      if (q.page === 1) setShowItems(false);
+      if (result && q.page !== result.q.page && q.page + result.q.page > 2) top.current?.scrollIntoView({ block: 'start' });
     } catch (e) {
       if (mine === turn.current) setNote(errorText(e));
     }
@@ -126,17 +137,8 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
   };
 
   if (!canLoad) return <Section title="거래소 검색"><p>내 캐릭터 탭에서 API 키를 넣으면 검색할 수 있습니다.</p></Section>;
-  const one = result && result.q.codes.length === 1;
-  const last = result ? Math.min(10, Math.ceil(result.total / 10)) : 1;
   return (
     <Section title="거래소 검색" note="지금 거래소에 올라온 최저가를 찾습니다. 시세는 최대 10분 늦을 수 있습니다. 경매장은 2부에서 없어져 보석도 거래소에서 거래합니다. 별을 누르면 즐겨찾기에 넣어 다음에 바로 볼 수 있습니다.">
-      {items.length > 0 && (
-        <div id="m-fav">
-          <h3>즐겨찾기</h3>
-          <div className="scroll"><table>{HEAD}<tbody aria-busy={reading}>{items.map(rowIn('fav:'))}</tbody></table></div>
-        </div>
-      )}
-      {itemNote && <p className="note" role="status" id="m-favnote">{itemNote}</p>}
       <form className="market" role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>
         <RecentSearch
           name={name} recent={recent} onName={setName}
@@ -157,7 +159,14 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
         <label>정렬<Select id="m-sort" value={sort} options={MARKET_SORTS} onPick={(v) => { setSort(v as MarketSort); if (result) search({ sort: v as MarketSort }); }} /></label>
         <button className="primary" disabled={busy || !cats.length}>검색</button>
       </form>
-      <p className="note" role="status" id="m-note">{note || (result && (result.total ? `${nf.format(result.total)}개 찾음${!one && result.more ? '. 전체에서는 분류마다 10개까지만 보여 줍니다. 분류를 고르면 더 볼 수 있습니다.' : ''}` : '찾은 물건이 없습니다. 이름을 줄이거나 분류를 바꿔 보세요.'))}</p>
+      {items.length > 0 && (
+        <div id="m-fav">
+          <h3><button type="button" aria-expanded={showItems} onClick={() => setShowItems(!showItems)}>즐겨찾기 {items.length}개 <i>{showItems ? '접기' : '펼치기'}</i></button></h3>
+          {showItems && <div className="scroll"><table>{HEAD}<tbody aria-busy={reading}>{items.map(rowIn('fav:'))}</tbody></table></div>}
+        </div>
+      )}
+      {itemNote && <p className="note" role="status" id="m-favnote">{itemNote}</p>}
+      <p className="note" role="status" id="m-note" ref={top}>{note || (result && (result.total ? found(result) : '찾은 물건이 없습니다. 이름을 줄이거나 분류를 바꿔 보세요.'))}</p>
       {result?.rows.some((x) => tracked.includes(x.name)) && <p className="note">밑줄이 있는 물건을 누르면 그동안의 시세가 그래프와 표로 나옵니다.</p>}
       {result && result.rows.length > 0 && (
         <div className="scroll">
@@ -169,11 +178,11 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
           </table>
         </div>
       )}
-      {one && last > 1 && (
+      {result && result.pages > 1 && (
         <div className="btns pager">
           <button type="button" disabled={busy || result.q.page <= 1} onClick={() => void run({ ...result.q, page: result.q.page - 1 })}>이전</button>
-          <span>{result.q.page} / {last}</span>
-          <button type="button" disabled={busy || !result.more} onClick={() => void run({ ...result.q, page: result.q.page + 1 })}>다음</button>
+          <span>{result.q.page} / {result.pages}</span>
+          <button type="button" disabled={busy || result.q.page >= result.pages} onClick={() => void run({ ...result.q, page: result.q.page + 1 })}>다음</button>
         </div>
       )}
     </Section>

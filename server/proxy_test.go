@@ -118,7 +118,7 @@ func TestOnlyAllowedRequestsPass(t *testing.T) {
 		{"GET", "/armories/characters/..%2F..%2Fnews/profiles", "", nil, 404},
 		{"GET", "/characters/" + strings.Repeat("a", 21) + "/siblings", "", nil, 404},
 		{"POST", "/markets/items", `{"Sort":"X"}`, nil, 400},
-		{"POST", "/markets/items", strings.Replace(good, `:1,`, `:99,`, 1), nil, 400},
+		{"POST", "/markets/items", strings.Replace(good, `:1,`, `:101,`, 1), nil, 400},
 		{"DELETE", hero, "", nil, 405},
 	} {
 		edit := c.edit

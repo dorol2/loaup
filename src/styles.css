@@ -274,7 +274,11 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 #m-recent .drop { min-width: 44px; font-size: 18px; }
 #m-recent li:hover { background: var(--tint); }
 #m-recent :focus-visible { outline-offset: -2px; }
-#m-fav { margin-bottom: 26px; }
+#m-fav { margin: 20px 0 22px; }
+#m-fav h3 { margin: 0; font-size: inherit; }
+#m-fav h3 button { padding: 0; border: 0; background: none; font-size: 17px; }
+#m-fav h3 i { margin-left: 8px; font-style: normal; font-weight: 400; font-size: 14px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+#m-note { scroll-margin-top: 16px; }
 #m-fav tbody[aria-busy='true'] { opacity: .6; }
 @media (max-width: 480px) {
   .item { gap: 6px; }
