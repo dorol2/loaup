@@ -19,6 +19,10 @@ export const toggleItem = (list: MarketRow[], row: MarketRow) =>
 export const refreshed = (old: MarketRow, found: MarketRow[]): MarketRow =>
   found.find((x) => x.id === old.id) ?? { ...old, min: 0, recent: 0, yesterday: 0 };
 
+/** 즐겨찾기를 펼칠지. 고른 적이 없으면 undefined */
+export const loadShown = (): boolean | undefined => store.get<boolean>('itemsShown') ?? undefined;
+export const saveShown = (v: boolean) => void store.set('itemsShown', v);
+
 /** 최근에 검색한 이름. 이 브라우저에만 저장한다 */
 export const MAX_SEARCHES = 10;
 export const loadSearches = (): string[] => store.get<string[]>('searches') ?? [];

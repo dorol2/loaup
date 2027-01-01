@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { fetchTracked, MARKET_SORTS, SEARCH_ROWS, type MarketCategory, type MarketRow, type MarketSort, type SearchResult } from '../lib/api';
-import { addSearch, loadItems, loadSearches, MAX_ITEMS, refreshed, saveItems, saveSearches, toggleItem } from '../lib/market';
+import { addSearch, loadItems, loadSearches, loadShown, MAX_ITEMS, refreshed, saveItems, saveSearches, saveShown, toggleItem } from '../lib/market';
 import { nf } from '../lib/format';
 import type { AppModel } from '../useApp';
 import { Section, Select } from './fields';
@@ -59,7 +59,7 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
   const [open, setOpen] = useState(''); // 기록을 펼친 물건
   const [items, setItems] = useState(loadItems); // 즐겨찾는 물건
   const [recent, setRecent] = useState(loadSearches); // 최근 검색
-  const [showItems, setShowItems] = useState(true); // 검색하면 결과가 바로 보이게 즐겨찾기를 접는다
+  const [shown, setShown] = useState(loadShown); // 즐겨찾기를 펼칠지 직접 고른 것
   const [itemNote, setItemNote] = useState('');
   const [reading, setReading] = useState(false);
   const itemsAt = useRef(0); // 즐겨찾기 시세를 마지막으로 다시 찾은 때
@@ -110,6 +110,7 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
     );
   };
   const row = rowIn('');
+  const showItems = shown ?? !result; // 고른 적이 없으면 검색 결과가 바로 보이게 접는다
 
   const run = async (q: Query) => {
     const mine = ++turn.current;
@@ -122,7 +123,6 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
       if (q.name && r.total) setRecent((list) => addSearch(list, q.name)); // 없는 이름은 남기지 않는다
       setOpen('');
       setNote('');
-      if (q.page === 1) setShowItems(false);
       if (result && q.page !== result.q.page && q.page + result.q.page > 2) top.current?.scrollIntoView({ block: 'start' });
     } catch (e) {
       if (mine === turn.current) setNote(errorText(e));
@@ -161,7 +161,7 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
       </form>
       {items.length > 0 && (
         <div id="m-fav">
-          <h3><button type="button" aria-expanded={showItems} onClick={() => setShowItems(!showItems)}>즐겨찾기 {items.length}개 <i>{showItems ? '접기' : '펼치기'}</i></button></h3>
+          <h3><button type="button" aria-expanded={showItems} onClick={() => { setShown(!showItems); saveShown(!showItems); }}>즐겨찾기 {items.length}개 <i>{showItems ? '접기' : '펼치기'}</i></button></h3>
           {showItems && <div className="scroll"><table>{HEAD}<tbody aria-busy={reading}>{items.map(rowIn('fav:'))}</tbody></table></div>}
         </div>
       )}
