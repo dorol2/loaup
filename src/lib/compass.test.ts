@@ -35,6 +35,15 @@ it('같은 등급 장비는 연마 재료로 쓰고 비용을 뺀다', () => {
   expect(x.gold).toBeCloseTo((x.points / st.h.cp) * 100 * goldPerPercent(st)! - 1500);
 });
 
+it('레벨이 같은 윗등급은 하나로 바꾸고 남은 하나로 연마한다', () => {
+  const wear = (g: string, lv: number): AppState => ({ ...st, h: { ...st.h, gear: st.h.gear.map((x) => x && { g, lv }) } });
+  expect(worthOf(wear('전설', 1775), set, one('성물', true)).detail).toContain('성물 교체 (전설 → 유물), 성물 연마 0→1단계');
+  expect(worthOf(wear('전설', 1775), set, one('성물')).points).toBeCloseTo(0);
+  // 유물 4단계는 하나만, 고대는 하나도 못 쓴다
+  expect(worthOf(wear('유물', 1795), set, one('성물', true)).detail).toMatch(/^성물 연마 4→5단계 \(/);
+  expect(worthOf(wear('고대', 1800), set, one('인장', true)).gold).toBe(0);
+});
+
 it('어차피 살 싼 스펙업은 전투력 값의 기준으로 삼지 않는다', () => {
   expect(goldPerPercent(st)!).toBeGreaterThan(goldPerPercent({ ...st, budget: 1 })!);
   expect(worthOf(st, set, one('무기')).gold!).toBeGreaterThan(0);

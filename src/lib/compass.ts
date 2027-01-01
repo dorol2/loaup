@@ -115,8 +115,9 @@ function useGear(st: AppState, kind: string, count: number, grade: string) {
       if (now.g === grade && stage < MAX_POLISH)
         options.push({ part, gain: gearGain(gear, part, now.lv, now.lv + 5), next: { ...now, lv: now.lv + 5 }, cost: polishCost(part, grade), text: `${name} 연마 ${stage}→${stage + 1}단계` });
       const level = itemLevel(grade, 0);
-      if (level > now.lv) options.push({ part, gain: gearGain(gear, part, now.lv, level, 0), next: { g: grade, lv: level }, cost: 0, text: `${name} 교체 (${now.g} → ${grade})` });
-      for (const x of options) if (x.gain > 0 && x.gain > (best?.gain ?? 0)) best = x;
+      // 전설 5단계와 유물 0단계처럼 레벨이 같으면 당장은 그대로지만, 남은 장비로 연마를 이어 갈 수 있다
+      if (now.g !== grade && level >= now.lv) options.push({ part, gain: gearGain(gear, part, now.lv, level, 0), next: { g: grade, lv: level }, cost: 0, text: `${name} 교체 (${now.g} → ${grade})` });
+      for (const x of options) if (x.gain > (best?.gain ?? -1e-9)) best = x;
     }
     if (!best) break;
     gear[best.part] = best.next;
@@ -144,7 +145,7 @@ export function worthOf(st: AppState, set: Setting, { kind, special }: Reward): 
     if (!r.done.length) return { title: name, detail: '지금 낀 장비에 쓸 수 없습니다', gold: 0, points: 0 };
     const each = goldPerPercent(st);
     const same = each === null ? null : each * r.gain;
-    return { title: name, detail: r.done.join(', ') + (r.cost ? ` (연마 비용 ${gold(r.cost)} 뺌)` : ''), gold: same === null ? null : Math.max(0, same - r.cost), points: (st.h.cp * r.gain) / 100 };
+    return { title: name, detail: r.done.join(', ') + (r.gain < 1e-6 ? '. 전투력은 그대로지만 다음 연마를 이어 갈 수 있음' : '') + (r.cost ? ` (연마 비용 ${gold(r.cost)} 뺌)` : ''), gold: same === null ? null : Math.max(0, same - r.cost), points: (st.h.cp * r.gain) / 100 };
   }
   const known = (each: number | null, detail: string): Worth | null => (each ? { title, detail, gold: each * count, points: 0 } : null);
   const each = (k: number) => (k === CORE.a ? st.e.pa : st.e.pb) / st.e.bundle;

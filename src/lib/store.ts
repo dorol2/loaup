@@ -15,7 +15,7 @@ export const KEY = {
   marketItemsShown: 'itemsShown',
   marketSearches: 'searches',
   compassPrices: 'compassPrices',
-  compassIcons: 'compassIcons',
+  compassIcons: 'compassIcons2', // 처음 것에는 성물을 인장으로 잘못 기억한 것이 있어 버린다
   compassRoster: 'compassRoster',
   // API에서 받아 둔 것
   roster: 'roster',
