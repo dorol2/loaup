@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { fetchTracked, MARKET_SORTS, SEARCH_ROWS, type MarketCategory, type MarketRow, type MarketSort, type SearchResult } from '../lib/api';
+import { fetchTracked, MARKET_SORTS, SEARCH_ROWS, type MarketCategory, type MarketRow, type MarketSort, type SearchResult } from '../lib/api/market';
 import { addSearch, loadItems, loadSearches, loadShown, MAX_ITEMS, refreshed, saveItems, saveSearches, saveShown, toggleItem } from '../lib/market';
 import { nf } from '../lib/format';
 import type { AppModel } from '../useApp';

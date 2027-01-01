@@ -20,5 +20,5 @@ export const toggleFavorite = (list: Person[], name: string) => {
     : [...rest.filter((x) => x.fav), { name, fav: true }, ...rest.filter((x) => !x.fav)];
 };
 
-export const loadPeople = (): Person[] => store.get<Person[]>('people') ?? [];
-export const savePeople = (list: Person[]) => void store.set('people', list);
+export const loadPeople = (): Person[] => store.get<Person[]>(store.KEY.people) ?? [];
+export const savePeople = (list: Person[]) => void store.set(store.KEY.people, list);

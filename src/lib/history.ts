@@ -1,4 +1,4 @@
-import type { PriceHistory } from './api';
+import type { PriceHistory } from './api/market';
 
 export interface DayRow { day: string; avg: number | null; change: number | null; low: number | null; high: number | null }
 export interface TimeRow { t: number; price: number; change: number | null }

@@ -8,9 +8,10 @@ import { CORE_NAMES, corePower, gemSwap, parseCores } from './grid';
 import { GEAR, amount, gearGain, gearLines, gearRatio, itemLevel, polishEffects, parseBonus, parseItemLevel, readGear } from './polish';
 import { toggleFavorite, visit } from './people';
 import { dayRows, dayTicks, hourTicks, kstDay, kstTime, priceTicks, segments, timeRows, versusWeek } from './history';
-import { searchItems, sortRows, type MarketRow } from './api';
+import { searchItems, sortRows, type MarketRow } from './api/market';
 import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
 import { SCROLL_SLOTS, applyCandidate, bestScroll, grouped, isReady, calibrate, candidates, expectedPower, keepPlan, scrollOffers, undoLast } from './recommend';
+import { KEY, KEY_OF } from './store';
 import { reach, spend } from './spend';
 import { refinePlan, refineRange } from './refine';
 import { characterOf, isEdited, loadState, memoOf, resetCharacter, withCharacter, withMemo } from './state';
@@ -696,14 +697,12 @@ it('최근 검색은 새 것이 앞에 오고, 같은 이름은 하나만, 10개
   expect(addSearch(['a', 'b', 'c'], 'b')).toEqual(['b', 'a', 'c']);
 });
 
-it('임시 저장과 직접 저장이 같은 이름을 쓰지 않는다', () => {
-  const read = (glob: Record<string, unknown>) => Object.values(glob).join('\n');
-  const code = read(import.meta.glob(['./*.ts', '../*.ts', '!./*.test.ts'], { eager: true, query: '?raw', import: 'default' }));
-  const names = (re: RegExp) => [...code.matchAll(re)].map((m) => m[1]);
-  const cache = names(/cached<.*?>\('([\w:]+)'/g);
-  const saved = names(/store\.set\('([\w:]+)'/g);
-  expect(cache.length).toBeGreaterThan(4);
-  expect(cache.filter((x) => saved.includes(x))).toEqual([]);
+it('저장하는 이름이 서로 겹치지 않는다', () => {
+  const names = [...Object.values(KEY), ...Object.values(KEY_OF).map((f) => f(''))];
+  expect(new Set(names).size).toBe(names.length);
+  // 이미 저장해 둔 사람이 있어 바꾸면 안 되는 이름
+  expect([KEY.state, KEY.apiKey, KEY.lastCharacter, KEY.people, KEY.marketItems, KEY.marketItemsShown, KEY.marketSearches, KEY_OF.memo('가')])
+    .toEqual(['state', 'key', 'last', 'people', 'items', 'itemsShown', 'searches', 'memo:가']);
 });
 
 describe('거래소 검색 합치기', () => {

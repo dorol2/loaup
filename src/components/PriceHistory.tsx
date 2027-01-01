@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchHistory, type PriceHistory as History } from '../lib/api';
+import { fetchHistory, type PriceHistory as History } from '../lib/api/market';
 import { nf } from '../lib/format';
 import { dayPoints, dayRows, kstDay, kstHour, kstTime, timeRows, versusWeek } from '../lib/history';
 import { PriceChart } from './PriceChart';

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PROXY, applyCharacter, applyCorePrices, applyMaterials, applyScrolls, characterCache, fetchCharacter, fetchCorePrices, fetchMarket, fetchMaterials, fetchPowers, fetchRoster, fetchScrolls, fetchCategories, searchItems, type MarketSort } from './lib/api';
+import { applyCharacter, fetchCharacter, fetchPowers, fetchRoster } from './lib/api/character';
+import { PROXY } from './lib/api/http';
+import { fetchCategories, searchItems, type MarketSort } from './lib/api/market';
+import { applyCorePrices, applyMaterials, applyScrolls, fetchCorePrices, fetchMarket, fetchMaterials, fetchScrolls } from './lib/api/prices';
 import { clock } from './lib/format';
 import { isEdited, loadState, memoOf, withMemo } from './lib/state';
 import { loadPeople, savePeople, toggleFavorite, visit } from './lib/people';
@@ -14,11 +17,11 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : '알 수 없
 export function useApp() {
   const [state, setState] = useState(loadState);
   const latest = useRef(state); // 비동기 작업이 끝났을 때 최신 상태에 이어 붙이기 위해 둔다
-  const [key, setKey] = useState(() => store.get<string>('key') ?? '');
-  const [loadedName, setLoadedName] = useState(() => store.get<string>('last') ?? '');
+  const [key, setKey] = useState(() => store.get<string>(store.KEY.apiKey) ?? '');
+  const [loadedName, setLoadedName] = useState(() => store.get<string>(store.KEY.lastCharacter) ?? '');
   const [message, setMessage] = useState<Message>({ text: '' });
   const [unread, setUnread] = useState<unknown[]>([]);
-  const [roster, setRoster] = useState<RosterMember[]>(() => store.get<{ data: RosterMember[] }>('roster')?.data ?? []);
+  const [roster, setRoster] = useState<RosterMember[]>(() => store.get<{ data: RosterMember[] }>(store.KEY.roster)?.data ?? []);
   const [powers, setPowers] = useState<Record<string, number>>({});
   const [powerNote, setPowerNote] = useState('');
   const [people, setPeople] = useState(loadPeople);
@@ -28,7 +31,7 @@ export function useApp() {
 
   const update = useCallback<Update>((f) => {
     latest.current = f(latest.current);
-    store.set('state', latest.current);
+    store.set(store.KEY.state, latest.current);
     setState(latest.current);
   }, []);
 
@@ -45,13 +48,13 @@ export function useApp() {
         try {
           const { at, data } = await fetchCharacter(apiKey, name, force);
           const before = latest.current;
-          const previous = store.get<string>('last');
+          const previous = store.get<string>(store.KEY.lastCharacter);
           const switched = !!previous && previous !== name && !before.h.demo;
-          if (switched) store.set('memo:' + previous, memoOf(before));
+          if (switched) store.set(store.KEY_OF.memo(previous), memoOf(before));
           const r = applyCharacter(before, data, previous === name);
-          update(() => (switched ? withMemo(r.state, store.get<CharacterMemo>('memo:' + name)) : r.state));
-          store.set('last', name);
-          store.prune('char', characterCache(name));
+          update(() => (switched ? withMemo(r.state, store.get<CharacterMemo>(store.KEY_OF.memo(name))) : r.state));
+          store.set(store.KEY.lastCharacter, name);
+          store.prune('char', store.KEY_OF.character(name));
           setPeople((list) => visit(list, name));
           setLoadedName(name);
           setUnread(r.unread);
@@ -128,14 +131,14 @@ export function useApp() {
       setMessage({ text: '키 형식이 아닙니다. 점(.)으로 나뉜 긴 문자열 전체를 붙여넣으세요.', error: true });
       return false;
     }
-    const saved = store.set('key', v);
+    const saved = store.set(store.KEY.apiKey, v);
     setKey(v);
     setMessage({ text: saved ? '키를 저장했습니다. 캐릭터 이름을 넣고 불러오세요.' : '브라우저가 저장을 막아 이 탭에서만 키를 씁니다.' });
     return true;
   };
 
   const forgetKey = () => {
-    store.remove('key');
+    store.remove(store.KEY.apiKey);
     setKey('');
     setMessage({ text: '키를 삭제했습니다.' });
   };

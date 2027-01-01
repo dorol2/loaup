@@ -90,7 +90,7 @@ export function withMemo(st: AppState, memo: CharacterMemo | null): AppState {
 }
 
 export function loadState(): AppState {
-  const saved = store.get<AppState>('state');
+  const saved = store.get<AppState>(store.KEY.state);
   const st = saved?.v === 1 ? saved : sample();
   st.h = { ...demoCharacter(), ...st.h };
   st.mat ??= sample().mat;
