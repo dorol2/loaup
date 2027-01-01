@@ -61,14 +61,6 @@ export const SLOTS: [string, SlotKind][] = [
 
 export const PHASES = Array.from({ length: MAX_PHASE }, (_, i) => i + 1);
 
-/** 옵션 선택 목록 [값, 이름] */
-export const OPTION_CHOICES: [number, string][] = [
-  [20, '그 외 / 비어 있음'],
-  ...[0, 1, 2, 3].flatMap((k) =>
-    [4, 3, 2, 1, 0].map((g): [number, string] => [k * 5 + g, `${OPTION_NAMES[k]} ${GRADE_NAMES[g]}`]),
-  ),
-];
-
 // ---- 마력 주입 주문서 ----
 /** 거래소에서 사는 주문서의 [위상, 옵션 3줄]. 1등급부터, 목걸이·귀걸이·반지가 모두 같다 */
 export const SCROLLS: [phase: number, lines: number[]][] = [

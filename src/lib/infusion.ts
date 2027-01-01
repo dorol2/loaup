@@ -20,7 +20,7 @@ for (let a = 0; a < 25; a++)
     }
 
 /** 저장 전 변성을 최대 reforges회까지 가장 유리하게 쓸 때의 [기대값, 평균 사용 횟수] */
-export function bestWithReforge(pay: Float64Array, reforges: number): [number, number] {
+function bestWithReforge(pay: Float64Array, reforges: number): [number, number] {
   let value = pay;
   let used = new Float64Array(TRIPLES.length);
   for (let r = 0; r < reforges; r++) {
@@ -161,7 +161,7 @@ export function rankSlots(env: Env, slots: InfusionSlot[], bad: number[]): SlotR
     .sort((a, b) => b.rate - a.rate);
 }
 
-export interface BudgetRow { name: string; from: number; to: number; cost: number; gain: number }
+interface BudgetRow { name: string; from: number; to: number; cost: number; gain: number }
 
 /** 예산 안에서 1%당 골드가 싼 위상부터 올린 결과 */
 export function planBudget(env: Env, slots: InfusionSlot[], bad: number[], budget: number) {

@@ -20,7 +20,7 @@ export const GEAR: [name: string, group: 0 | 1, stat: number][] = [
   ['목걸이', 1, 156500], ['귀걸이 1', 1, 135738], ['귀걸이 2', 1, 135738], ['반지 1', 1, 111784], ['반지 2', 1, 111784], ['팔찌', 1, 146917],
 ];
 
-export const GEAR_GRADES = ['영웅', '전설', '유물', '고대', '에스더'];
+const GEAR_GRADES = ['영웅', '전설', '유물', '고대', '에스더'];
 /** 이 부위에 있는 등급. 에스더는 무기뿐이다 */
 export const gradesOf = (part: number) => (part ? GEAR_GRADES.slice(0, 4) : GEAR_GRADES);
 /** 일부 장비에만 붙는 추가 효과 "장비 기본 효과 +n%" */
@@ -65,7 +65,7 @@ export function gearRatio(now: (PolishGear | null)[], base: (PolishGear | null)[
 }
 
 /** 특수 효과(극대화·숙련도·가호·성흔) 1포인트의 전투력 % */
-export const SPECIAL_GAIN = 0.02;
+const SPECIAL_GAIN = 0.02;
 
 // ---- 고대·에스더 장비의 연마 효과 ----
 const hasLines = (g?: string) => g === '고대' || g === '에스더';
@@ -77,7 +77,7 @@ export const lineOptions = (part: number, k: number) => POLISH[`${GEAR[part][1] 
 export const lineName = (part: number, name: string, sup?: boolean) =>
   !name.startsWith('특수') ? name.replace(' %', '') : part < 2 || (part > 3 && part < 10) ? (sup ? '가호' : '극대화') : sup ? '성흔' : '숙련도';
 /** 전투력을 올리는 효과인지. 마나, 생명력, 무력화는 오른다는 근거를 찾지 못해 0으로 본다 */
-export const raisesPower = (name: string) => !/마나|생명력|무력화/.test(name);
+const raisesPower = (name: string) => !/마나|생명력|무력화/.test(name);
 /** 연마 효과 한 줄의 전투력 % */
 export const polishLineGain = (env: Env, name: string, v: number) =>
   !raisesPower(name) ? 0 : name.startsWith('특수') ? v * SPECIAL_GAIN : name.startsWith('무기') ? v / 2 : name.startsWith('기본') ? (v / env.atk) * 100 : (v / env.stat) * 50;
@@ -102,7 +102,7 @@ export function lineChange(env: Env, part: number, now: PolishGear | null | unde
 }
 
 /** 읽은 연마 효과를 줄 번호로 바꾼다 */
-export const readLines = (part: number, lines: EffectLine[]): (number | null)[] =>
+const readLines = (part: number, lines: EffectLine[]): (number | null)[] =>
   lines.map((x, k) => {
     const options = lineOptions(part, k);
     const i = options.findIndex(([name]) => (name.startsWith('특수') ? /극대화|숙련도|가호|성흔/.test(x.name) : name.replace(' %', '') === x.name && name.endsWith('%') === x.pct));

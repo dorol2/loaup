@@ -98,7 +98,7 @@ export interface Market {
   book: Record<string, number>;
 }
 
-export interface CustomCandidate {
+interface CustomCandidate {
   k: string;
   n: string;
   p: number;
@@ -107,7 +107,7 @@ export interface CustomCandidate {
 }
 
 /** 마력 주입 주문서 시세(scrollKey별) */
-export interface ScrollMarket {
+interface ScrollMarket {
   price: Record<string, number>;
 }
 

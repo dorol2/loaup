@@ -15,7 +15,7 @@ const DAMAGE_BASE = 1.016;
 const ATTACK_BASE = 1.025;
 
 /** 기본 공격력 옵션이 더해지는 공격력. 프로필의 기본 공격력에는 다른 배율이 섞여 있어 두 캐릭터 값으로 맞춘 식을 쓴다 */
-export const plainAttack = (atk: number) => 502.5 * Math.sqrt(atk);
+const plainAttack = (atk: number) => 502.5 * Math.sqrt(atk);
 
 const DEFAULT_STAT = ENV_FIELDS.find((f) => f.key === 'stat')!.initial;
 /** API가 주지 않는 힘·민첩·지능의 어림값 */

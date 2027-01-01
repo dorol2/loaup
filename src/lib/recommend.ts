@@ -7,7 +7,7 @@ import { CORE, boostLabel, isPlenty, refinePlan, useUp } from './refine';
 import { characterOf, withCharacter } from './state';
 import type { AppState, Character, GainKind, PlanStep, Tag } from './types';
 
-export type Source = '확률 기반' | '추정' | '실측 반영' | '직접 입력' | '입력 필요';
+type Source = '확률 기반' | '추정' | '실측 반영' | '직접 입력' | '입력 필요';
 
 export interface Candidate {
   id: string;
@@ -32,7 +32,7 @@ export const GAIN_KINDS: Record<GainKind, string> = {
 };
 
 export const isReady = (x: Candidate) => x.gain > 0 && x.cost > 0;
-export const refineKind = (part: number): GainKind => (part === 0 ? 'weapon' : part === 1 ? 'bracer' : 'armor');
+const refineKind = (part: number): GainKind => (part === 0 ? 'weapon' : part === 1 ? 'bracer' : 'armor');
 /** 보석을 팔 때 떼는 수수료를 뺀 비율 */
 const RESALE = 0.95;
 
@@ -246,61 +246,6 @@ export const keepPlan = (st: AppState): AppState => {
   const next = withCharacter(st, c);
   return { ...next, base: c, h: { ...next.h, plan: [] } };
 };
-
-// ---- 목표 전투력까지의 순서 ----
-
-export interface RouteRow { name: string; tag: Tag; count: number; cost: number; total: number; cp: number }
-export interface Route { rows: RouteRow[]; cp: number; cost: number; reached: boolean }
-
-const MAX_STEPS = 400;
-/** "무기 17→18단계"를 [무기, 17, 18, 단계]로 나눈다 */
-const parts = (name: string) => name.match(/^(.*?)(\d+)→(\d+)(.*)$/);
-
-interface Step { x: Candidate; cost: number; points: number }
-
-/**
- * 주문서는 그 슬롯의 위상과 옵션을 통째로 바꾸므로 앞서 같은 슬롯에 한 주입이나 주문서는 헛돈이 된다.
- * 그 단계를 빼고 오른 점수를 주문서에 합친 뒤, 1점당 골드가 더 비싼 단계보다 앞으로 옮긴다
- */
-function addStep(steps: Step[], step: Step): Step[] {
-  const slot = infusionSlot(step.x);
-  const wasted = step.x.kind === '주문서' ? steps.filter((a) => infusionSlot(a.x) === slot) : [];
-  if (!wasted.length) return [...steps, step];
-  const left = steps.filter((a) => !wasted.includes(a));
-  const merged = { ...step, points: wasted.reduce((n, a) => n + a.points, step.points) };
-  const rate = (a: Step) => a.cost / a.points;
-  const at = left.findIndex((a) => rate(a) > rate(merged));
-  return at < 0 ? [...left, merged] : [...left.slice(0, at), merged, ...left.slice(at)];
-}
-
-/** 매번 1점당 골드가 가장 싼 후보를 골라 목표에 닿을 때까지 적용한 순서. 나중에 덮어쓸 단계는 뺀다 */
-export function routeTo(start: AppState, target: number): Route {
-  let st = start;
-  let steps: Step[] = [];
-  for (let i = 0; i < MAX_STEPS && st.h.cp < target; i++) {
-    const x = candidates(st).find((c) => c.apply && isReady(c));
-    if (!x) break;
-    const next = applyCandidate(st, x);
-    steps = addStep(steps, { x, cost: x.cost, points: next.h.cp - st.h.cp });
-    st = { ...next, h: { ...next.h, plan: [] } };
-  }
-  let total = 0;
-  let cp = start.h.cp;
-  const rows: RouteRow[] = [];
-  for (const { x, cost, points } of steps) {
-    total += cost;
-    cp += points;
-    // 같은 부위를 이어서 올리면 한 줄로 합친다
-    const last = rows.at(-1);
-    const a = last && parts(last.name);
-    const b = parts(x.name);
-    if (last && a && b && x.kind !== '보석' && a[1] === b[1] && a[4] === b[4] && a[3] === b[2])
-      Object.assign(last, { name: `${a[1]}${a[2]}→${b[3]}${a[4]}`, count: last.count + 1, cost: last.cost + cost, total, cp });
-    else if (last && b && last.name === x.name) Object.assign(last, { count: last.count + 1, cost: last.cost + cost, total, cp });
-    else rows.push({ name: x.name, tag: x.tag, count: 1, cost, total, cp });
-  }
-  return { rows, cp: st.h.cp, cost: total, reached: st.h.cp >= target };
-}
 
 /** 게임에서 확인한 전투력 증가로 그 종류의 환산 배율을 맞춘다 */
 export function calibrate(st: AppState, x: Candidate, actualPoints: number): AppState {

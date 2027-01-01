@@ -102,7 +102,7 @@ const text = (s?: string) => String(s ?? '').replace(/<[^>]*>|\\[nrt]|"Element_\
 const first = (s: string, re: RegExp) => { const m = s.match(re); return m ? +m[1] : null; };
 
 /** 젬 하나. 종류, 의지력, 포인트, 두 효과가 모두 읽혀야 값을 준다 */
-export function parseGem(tooltip: string | undefined, sup?: boolean): GridGem | null {
+function parseGem(tooltip: string | undefined, sup?: boolean): GridGem | null {
   const s = text(tooltip);
   // 이름이 설명글보다 앞에 나오므로 가장 먼저 나온 종류로 본다
   const kind = s.match(new RegExp(GEM_TYPES.join('|')))?.[0];

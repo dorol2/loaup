@@ -10,7 +10,7 @@ import { toggleFavorite, visit } from './people';
 import { dayRows, dayTicks, hourTicks, kstDay, kstTime, priceTicks, segments, timeRows, versusWeek } from './history';
 import { searchItems, sortRows, type MarketRow } from './api';
 import { parseGems, parseGrid, parseInfusion, parsePolish, parseRoster } from './parse';
-import { SCROLL_SLOTS, applyCandidate, bestScroll, grouped, calibrate, candidates, expectedPower, keepPlan, routeTo, scrollOffers, undoLast } from './recommend';
+import { SCROLL_SLOTS, applyCandidate, bestScroll, grouped, isReady, calibrate, candidates, expectedPower, keepPlan, scrollOffers, undoLast } from './recommend';
 import { reach, spend } from './spend';
 import { refinePlan, refineRange } from './refine';
 import { characterOf, isEdited, loadState, memoOf, resetCharacter, withCharacter, withMemo } from './state';
@@ -146,14 +146,6 @@ describe('적용, 순서, 맞추기', () => {
     const reset = resetCharacter(two);
     expect([isEdited(reset), reset.h.art[0], reset.mat.own[0], reset.h.plan.length]).toEqual([false, 30, 500, 0]);
   });
-  it('목표 전투력까지 누적 비용이 늘며 도달한다', () => {
-    const r = routeTo(st, 3300);
-    expect(r.reached).toBe(true);
-    expect(r.rows.at(-1)!.total).toBeCloseTo(r.cost, 3);
-    expect(r.rows.every((x, i) => !i || x.total > r.rows[i - 1].total)).toBe(true);
-    const sure = routeTo({ ...st, h: { ...st.h, hide: ['천장', '확률', '드롭'] } }, 3300);
-    expect(sure.rows.every((x) => x.tag === '확정')).toBe(true);
-  });
   it('위상이 내려가는 주문서는 당장 올라도 추천하지 않는다', () => {
     const low = SCROLL_SLOTS.flatMap((i) => scrollOffers(st, i)).filter((x) => x.drop && x.gain > 0 && x.cost);
     expect(low.length).toBeGreaterThan(0);
@@ -166,17 +158,6 @@ describe('적용, 순서, 맞추기', () => {
     expect(pairs.length).toBeGreaterThan(0);
     for (const g of pairs) expect(new Set(g.map((x) => x.kind))).toEqual(new Set(['마력 주입', '주문서']));
   });
-  it('주문서로 덮어쓸 슬롯에는 그 전에 돈을 쓰지 않는다', () => {
-    const slot = (name: string) => /^(.*?)(?:에 \d등급 주문서| \d+→\d+위상)$/.exec(name)?.[1];
-    // 주입 재료가 싸면 주입이 먼저 뽑혀, 나중에 주문서로 덮는 경우가 생긴다
-    for (const start of [st, ...[0.02, 0.1, 0.3].map((k) => ({ ...st, e: { ...st.e, pa: st.e.pa * k, pb: st.e.pb * k, pc: st.e.pc * k } }))]) for (const k of [1.1, 1.2, 1.4]) {
-      const r = routeTo(start, st.h.cp * k);
-      const scrolls = r.rows.filter((x) => x.name.endsWith('주문서'));
-      for (const x of scrolls) expect(r.rows.slice(0, r.rows.indexOf(x)).some((y) => slot(y.name) === slot(x.name))).toBe(false);
-      expect(r.rows.reduce((n, x) => n + x.cost, 0)).toBeCloseTo(r.cost, 3);
-      expect(r.rows.at(-1)!.cp).toBeCloseTo(r.cp, 6);
-    }
-  }, 30000);
   it('게임에서 본 증가로 같은 종류를 맞춘다', () => {
     const next = calibrate(st, first(st, 'r2'), 9);
     expect((first(next, 'r2').gain / 100) * 3000).toBeCloseTo(9, 6);
@@ -638,9 +619,18 @@ describe('쓸 골드에 맞춘 조합', () => {
     }
   });
   it('매번 가장 싼 것을 고르는 순서보다 비싸지 않다', () => {
+    const greedy = (target: number) => {
+      let [now, cost] = [st, 0];
+      while (now.h.cp < target) {
+        const x = candidates(now).find((c) => c.apply && isReady(c))!;
+        cost += x.cost;
+        now = keepPlan(applyCandidate(now, x));
+      }
+      return cost;
+    };
     for (const budget of [200000, 1000000, 5000000]) {
       const r = spend(st, budget);
-      expect(r.cost).toBeLessThanOrEqual(routeTo(st, r.cp).cost + 1);
+      expect(r.cost).toBeLessThanOrEqual(greedy(r.cp) + 1);
     }
   });
   it('슬롯마다 한 번만 나온다', () => {

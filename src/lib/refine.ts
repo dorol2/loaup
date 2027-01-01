@@ -52,7 +52,7 @@ const ARTISAN = 2.15;
 /** 선택 재료(불씨, 바늘)를 넣는 방법 */
 export type BoostMode = 'best' | 'none' | 'always';
 
-export interface Attempt {
+interface Attempt {
   artisan: number; // 이번 시도 전 장인의 기운(%)
   rate: number;
   boost: boolean;

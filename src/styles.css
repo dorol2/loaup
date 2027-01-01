@@ -120,7 +120,7 @@ h1 #who { vertical-align: middle; }
 .check small { color: var(--soft); font-size: 14px; }
 
 /* 적용한 스펙업 */
-#plansum, #routesum { margin-top: 12px; font-size: 18px; }
+#plansum { margin-top: 12px; font-size: 18px; }
 .plan { margin: 10px 0 0; padding: 0; list-style: none; counter-reset: p; }
 .plan li { display: grid; grid-template-columns: minmax(0, 1fr) 90px 90px; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); counter-increment: p; }
 .plan li > span:first-child::before { content: counter(p) '. '; color: var(--soft); }
@@ -239,8 +239,6 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 .narrow { max-width: 240px; }
-.cuts { margin-top: 12px; }
-.cuts + .btns { margin-top: 4px; }
 
 /* 즐겨찾기와 최근에 본 캐릭터 */
 #people { flex-basis: 100%; display: flex; gap: 6px; margin: 10px 0 0; padding: 0 0 4px; list-style: none; overflow-x: auto; }

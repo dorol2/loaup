@@ -11,7 +11,7 @@ import type { AppState, Tag } from './types';
 interface Option { steps: Candidate[]; cost: number; value: number }
 interface Node { cost: number; value: number; prev?: Node; option?: Option }
 
-export interface SpendRow { name: string; tag: Tag; cost: number; points: number; detail?: string; item: string } // item은 그림을 찾을 거래소 물건 이름
+interface SpendRow { name: string; tag: Tag; cost: number; points: number; detail?: string; item: string } // item은 그림을 찾을 거래소 물건 이름
 export interface Spend {
   rows: SpendRow[];
   cost: number; // 가진 재료를 뺀 평균 비용
