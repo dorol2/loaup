@@ -158,11 +158,21 @@ export const RAID_CUTS: [power: number, raid: string][] = [
   [3900, '지평의 성당 마스터'], [4400, '세르카 마스터'], [5700, '벨가르딘 마스터'],
   [6900, '세르카 나이트메어'], [8800, '벨가르딘 나이트메어'],
 ];
-/** 처음에 넣어 둘 목표. 다음 레이드 컷이고, 모두 넘었으면 500 단위로 올린다 */
-export const nextGoal = (power: number) => RAID_CUTS.find(([x]) => x > power)?.[0] ?? Math.ceil(power / 500 + 1) * 500;
-
 /** 황금 나침반 보상 단계가 바뀌는 전투력(추정). 2~9단계 */
 export const REWARD_POWER = [1100, 2200, 4750, 6100, 7500, 9600, 12700, 16100];
+
+/** 고를 만한 다음 목표. 다음 레이드 컷과 다음 나침반 보상 단계를 낮은 것부터 */
+export function nextGoals(power: number): { power: number; name: string }[] {
+  const raid = RAID_CUTS.find(([x]) => x > power);
+  const stage = REWARD_POWER.findIndex((x) => x > power);
+  return [
+    ...(raid ? [{ power: raid[0], name: raid[1] }] : []),
+    ...(stage >= 0 ? [{ power: REWARD_POWER[stage], name: `나침반 보상 ${stage + 2}단계` }] : []),
+  ].sort((a, b) => a.power - b.power);
+}
+/** 처음에 넣어 둘 목표. 레이드 컷이 먼저고, 모두 넘었으면 500 단위로 올린다 */
+export const nextGoal = (power: number) =>
+  RAID_CUTS.find(([x]) => x > power)?.[0] ?? REWARD_POWER.find((x) => x > power) ?? Math.ceil(power / 500 + 1) * 500;
 
 // ---- 직업 문양: 공식 홈페이지 전투정보실의 파일 이름 ----
 export const JOB_EMBLEM: Record<string, string> = {

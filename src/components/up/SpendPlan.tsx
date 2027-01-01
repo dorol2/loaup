@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { fetchTracked, type Tracked } from '../../lib/api/market';
-import { RAID_CUTS, nextGoal } from '../../lib/data';
+import { nextGoal, nextGoals } from '../../lib/data';
 import { gold, nf } from '../../lib/format';
 import { CORE, OWN_NAMES, isPlenty, setOwn, togglePlenty } from '../../lib/refine';
 import { reach, spend } from '../../lib/spend';
@@ -61,6 +61,7 @@ export function SpendPlan({ st, input, update }: { st: AppState; input: AppState
     return () => { alive = false; };
   }, []);
   const asPower = input.seek === 'power';
+  const goals = nextGoals(cp);
   const gain = r.cp - cp;
   const left = r.left && (r.left.next
     ? <><b>{gold(r.left.gold)}</b>이 남습니다. 다음은 {r.left.next.name}이고 <b>{gold(r.left.next.cost)}</b>이 필요합니다.</>
@@ -83,11 +84,11 @@ export function SpendPlan({ st, input, update }: { st: AppState; input: AppState
           </div>}
           </div>
           {asPower && <div id="cuts">
-            {RAID_CUTS.map(([x, raid]) => x > cp && (
-              <button key={x} type="button" aria-pressed={x === goal(input)} onClick={() => set({ target: x })}>{raid} <b>{nf.format(x)}</b> <small>+{nf.format(Math.ceil(x - cp))}</small></button>
+            {goals.map((x) => (
+              <button key={x.name} type="button" aria-pressed={x.power === goal(input)} onClick={() => set({ target: x.power })}>{x.name} <b>{nf.format(x.power)}</b> <small>+{nf.format(Math.ceil(x.power - cp))}</small></button>
             ))}
           </div>}
-          {asPower && <p className="note">{RAID_CUTS.some(([x]) => x > cp) ? '레이드 입장에 필요한 최소 전투력입니다.' : '모든 레이드의 최소 전투력을 넘었습니다. 목표를 직접 넣어 주세요.'}</p>}
+          {asPower && <p className="note">{goals.length ? '레이드는 입장에 필요한 최소 전투력이고, 나침반 보상 단계는 추정치입니다.' : '다음 레이드 컷과 보상 단계가 없습니다. 목표를 직접 넣어 주세요.'}</p>}
           <Owned mat={input.mat} icons={icons} update={update} />
         </div>
         <div className="answer">
