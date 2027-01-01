@@ -118,6 +118,9 @@ func TestOnlyAllowedRequestsPass(t *testing.T) {
 		{"GET", "/armories/characters/..%2F..%2Fnews/profiles", "", nil, 404},
 		{"GET", "/characters/" + strings.Repeat("a", 21) + "/siblings", "", nil, 404},
 		{"POST", "/markets/items", `{"Sort":"X"}`, nil, 400},
+		{"GET", "/markets/items/abc", "", nil, 404},
+		{"GET", "/markets/items/-1", "", nil, 404},
+		{"GET", "/markets/items/1%2F..%2F2", "", nil, 404},
 		{"POST", "/markets/items", strings.Replace(good, `:1,`, `:101,`, 1), nil, 400},
 		{"DELETE", hero, "", nil, 405},
 	} {
@@ -140,6 +143,9 @@ func TestOnlyAllowedRequestsPass(t *testing.T) {
 	}
 	if w := f.do("POST", "/markets/items", strings.Replace(good, "{", `{"Extra":1,`, 1)); w.Code != 200 || sent != good {
 		t.Fatal(w.Code, sent)
+	}
+	if w := f.do("GET", "/markets/items/66102003", ""); w.Code != 200 {
+		t.Fatal("물건 설명", w.Code)
 	}
 	if w := f.do("OPTIONS", "/markets/items", ""); w.Code != 204 || w.Header().Get("Access-Control-Allow-Headers") == "" {
 		t.Fatal("사전 요청 실패", w.Code)

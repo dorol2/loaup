@@ -26,11 +26,13 @@ npm run build    # 타입 검사 후 dist/ 생성
 | `src/components/layout/` | 맨 위 탭과 캐릭터 검색 |
 | `src/components/<탭>/` | 탭별 화면. `me` 내 캐릭터, `up` 추천, `infuse` 마력 주입, `refine` 재련, `table` 표, `roster` 원정대, `market` 거래소 |
 | `src/components/fields.tsx` | 여러 탭이 함께 쓰는 입력칸과 묶음 |
+| `src/components/ItemIcon.tsx` | 물건 그림과 마우스를 올리면 나오는 설명 |
 | `src/lib/api/http.ts` | 공식 API와 중계 서버 호출, 캐시 |
 | `src/lib/api/character.ts` | 캐릭터, 원정대 불러오기 |
 | `src/lib/api/prices.ts` | 계산에 쓰는 시세 불러오기 |
 | `src/lib/api/market.ts` | 거래소 검색, 저장한 시세 기록 |
 | `src/lib/parse.ts` | 마력 주입, 보석 등 응답 해석 |
+| `src/lib/tooltip.ts` | 게임의 물건 설명을 글 조각으로 |
 | `src/lib/store.ts` | 브라우저 저장. **저장하는 이름은 모두 이 파일의 `KEY`에 적습니다** |
 | `src/lib/state.ts` | 상태의 처음 값, 직접 고치기, 되돌리기 |
 | `src/lib/data.ts` | 확률, 옵션 수치, 비용 등 패치 때 바뀌는 값 |

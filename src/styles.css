@@ -159,16 +159,18 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 #own .has { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 15px; }
 #own .has > span { display: inline-flex; align-items: center; gap: 6px; }
 .icon { flex: none; display: inline-block; width: 32px; height: 32px; border-radius: 6px; background: #2b2933; overflow: hidden; }
+button.icon { min-height: 0; padding: 0; border: 0; cursor: help; }
 .icon img { display: block; width: 100%; height: 100%; }
 .icon.blank { display: grid; place-items: center; background: #e9e5f3; color: var(--accent); font-weight: 600; font-size: 15px; }
 #ownlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px 36px; padding-top: 8px; }
 #ownlist > div { display: grid; grid-template-columns: minmax(0, 1fr) 78px 52px; gap: 6px; align-items: center; }
-#ownlist label { display: flex; align-items: center; gap: 8px; color: var(--ink); line-height: 1.3; }
+#ownlist .mat { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#ownlist label { color: var(--ink); line-height: 1.3; }
 #ownlist .icon { width: 28px; height: 28px; }
-#ownlist input, #ownlist button { min-height: 38px; }
+#ownlist input, #ownlist > div > button { min-height: 38px; }
 #ownlist input { text-align: right; padding-inline: 8px; }
-#ownlist button { padding-inline: 2px; font-weight: 400; font-size: 14px; }
-#ownlist button[aria-pressed='true'] { background: var(--accent); color: #fff; }
+#ownlist > div > button { padding-inline: 2px; font-weight: 400; font-size: 14px; }
+#ownlist > div > button[aria-pressed='true'] { background: var(--accent); color: #fff; }
 .answer { padding: clamp(18px, 3vw, 30px); border-radius: 14px; background: #fff; }
 #spendsum .big { font-size: clamp(20px, 3vw, 27px); line-height: 1.35; }
 #spendsum .big + p { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: 4px; color: var(--soft); font-size: 15px; }
@@ -259,6 +261,7 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 /* 거래소 검색 */
 .market { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) auto; gap: 14px; align-items: end; margin: 14px 0 10px; }
 .item { display: flex; align-items: center; gap: 10px; }
+.item .icon { width: 40px; height: 40px; background: #3a3646; }
 .item .star, .item .star[aria-pressed] { flex: none; min-width: 32px; min-height: 40px; border: 0; box-shadow: none; background: none; padding: 0; font-size: 18px; line-height: 1; color: var(--accent); }
 /* 이름 칸 아래에 뜨는 최근 검색 */
 .recent { position: relative; }
@@ -282,10 +285,9 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
   .item { gap: 6px; }
   #spendrows li { grid-template-columns: 36px minmax(0, 1fr) 52px 50px; gap: 8px; font-size: 15px; }
   #spendrows .icon { width: 36px; height: 36px; }
-  .item img { width: 28px; height: 28px; }
+  .item .icon { width: 28px; height: 28px; }
   .item .star, .item .star[aria-pressed] { min-width: 24px; margin-left: -4px; }
 }
-.item img { flex: none; border-radius: 6px; background: #3a3646; }
 .pager { align-items: center; justify-content: center; }
 .can { cursor: pointer; }
 .can:hover { background: var(--tint); }
@@ -324,3 +326,11 @@ button[aria-pressed='true']:not(.primary) { border-color: var(--accent); box-sha
 }
 
 #goal .name { background: none; }
+
+/* 물건 설명. 게임의 글자색이 어두운 바탕에 맞춰져 있어 여기만 어둡다 */
+.itemtip { position: fixed; z-index: 10; width: max-content; max-width: min(320px, calc(100vw - 16px)); min-width: 240px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 0 12px 12px; background: #14161b; color: #f0eff2; border: 1px solid #3d4049; border-radius: 4px; box-shadow: 0 6px 24px rgb(0 0 0 / .35); font-size: 14px; line-height: 1.5; text-align: left; }
+.itemtip p { margin: 0; }
+.itemtip .name { margin: 0 -12px; padding: 8px 12px; background: #23262d; color: #e8c98a; font-size: 16px; font-weight: 600; text-align: center; }
+.itemtip .head { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+.itemtip .head img { flex: none; width: 52px; height: 52px; border-radius: 4px; background: #2b2933; }
+.itemtip > p:not(.name), .itemtip > div:not(.head) { margin-top: 10px; }

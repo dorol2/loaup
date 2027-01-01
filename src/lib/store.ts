@@ -18,7 +18,7 @@ export const KEY = {
   roster: 'roster',
   powers: 'powers',
   categories: 'cats',
-  icons: 'icons',
+  tracked: 'tracked',
   corePrices: 'price2',
   materials: 'mat',
   scrolls: 'scroll2',

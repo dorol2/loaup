@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { fetchTracked, MARKET_SORTS, SEARCH_ROWS, type MarketCategory, type MarketRow, type MarketSort, type SearchResult } from '../../lib/api/market';
+import { fetchTracked, itemId, MARKET_SORTS, SEARCH_ROWS, type MarketCategory, type MarketRow, type MarketSort, type SearchResult } from '../../lib/api/market';
 import { addSearch, loadItems, loadSearches, loadShown, MAX_ITEMS, refreshed, saveItems, saveSearches, saveShown, toggleItem } from '../../lib/market';
 import { nf } from '../../lib/format';
 import type { AppModel } from '../../useApp';
 import { Section, Select } from '../fields';
+import { ItemIcon } from '../ItemIcon';
 import { PriceHistory } from './PriceHistory';
 import { RecentSearch } from './RecentSearch';
 
@@ -23,7 +24,7 @@ function ItemRow({ row: x, fav, tracked, open, onOpen, onStar }: {
         <td className="name">
           <div className="item">
             <button type="button" className="star" aria-pressed={fav} aria-label={`${x.name} 즐겨찾기`} onClick={(e) => { e.stopPropagation(); onStar(); }}>{fav ? '★' : '☆'}</button>
-            {x.icon && <img src={x.icon} alt="" width={40} height={40} loading="lazy" referrerPolicy="no-referrer" data-g={x.grade} />}
+            <ItemIcon src={x.icon} item={itemId(x)} name={x.name} grade={x.grade} />
             <span>{tracked ? <button type="button" className="open" aria-expanded={open} onClick={(e) => { e.stopPropagation(); onOpen(); }}>{x.name}</button> : <b>{x.name}</b>}<br /><span className="note">{[x.grade, x.bundle > 1 && `${x.bundle}개 묶음`, x.left != null && x.left >= 0 && `거래 ${x.left}회 남음`].filter(Boolean).join(' · ')}</span></span>
           </div>
         </td>
@@ -138,7 +139,7 @@ export function MarketSearch({ app, active }: { app: AppModel; active: boolean }
 
   if (!canLoad) return <Section title="거래소 검색"><p>내 캐릭터 탭에서 API 키를 넣으면 검색할 수 있습니다.</p></Section>;
   return (
-    <Section title="거래소 검색" note="지금 거래소에 올라온 최저가를 찾습니다. 시세는 최대 10분 늦을 수 있습니다. 경매장은 2부에서 없어져 보석도 거래소에서 거래합니다. 별을 누르면 즐겨찾기에 넣어 다음에 바로 볼 수 있습니다.">
+    <Section title="거래소 검색" note="지금 거래소에 올라온 최저가를 찾습니다. 시세는 최대 10분 늦을 수 있습니다. 경매장은 2부에서 없어져 보석도 거래소에서 거래합니다. 별을 누르면 즐겨찾기에 넣어 다음에 바로 볼 수 있습니다. 그림에 마우스를 올리거나 누르면 물건 설명이 나옵니다.">
       <form className="market" role="search" onSubmit={(e) => { e.preventDefault(); search(); }}>
         <RecentSearch
           name={name} recent={recent} onName={setName}

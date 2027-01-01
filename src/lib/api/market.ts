@@ -1,6 +1,7 @@
 // 거래소 검색과, 중계 서버가 모아 둔 시세 기록
+import { parseTooltip, type ItemText } from '../tooltip';
 import * as store from '../store';
-import { PRICE_TTL, PROXY, cached, call } from './http';
+import { HttpError, PRICE_TTL, PROXY, cached, call } from './http';
 
 export interface MarketItem { Name: string; Grade?: string; BundleCount?: number; CurrentMinPrice?: number; RecentPrice?: number }
 export interface Category { Code: number; CodeName?: string; Subs?: Category[] }
@@ -124,12 +125,12 @@ export const sortRows = (rows: MarketRow[], sort: MarketSort) =>
 /** slots는 10분 단위. 예전 서버에는 없다 */
 export interface PriceHistory { slots?: { t: number; p: number }[]; hours: { t: number; p: number }[]; days: { d: string; p: number }[] }
 
-export interface Tracked { name: string; icon?: string }
-/** 시세 기록이 있는 물건의 이름과 그림 주소. 서버가 없거나 아직 모으지 않으면 빈 목록이다 */
+export interface Tracked { id?: number; name: string; icon?: string }
+/** 시세 기록이 있는 물건의 번호, 이름, 그림 주소. 서버가 없거나 아직 모으지 않으면 빈 목록이다 */
 export async function fetchTracked(): Promise<Tracked[]> {
   if (!PROXY) return [];
   try {
-    return (await cached<Tracked[]>(store.KEY.icons, PRICE_TTL, false, async () => (await call<Tracked[]>('', '/prices')).map(({ name, icon }) => ({ name, icon })))).data;
+    return (await cached<Tracked[]>(store.KEY.tracked, PRICE_TTL, false, async () => (await call<Tracked[]>('', '/prices')).map(({ id, name, icon }) => ({ id, name, icon })))).data;
   } catch {
     return [];
   }
@@ -137,3 +138,25 @@ export async function fetchTracked(): Promise<Tracked[]> {
 
 /** 내 키를 쓰는 사람도 기록은 중계 서버에서 읽는다 */
 export const fetchHistory = (name: string) => call<PriceHistory>('', '/prices/' + encodeURIComponent(name));
+
+// ---- 물건 설명 ----
+/** 거래소 물건의 번호. 번호 없이 온 물건은 설명을 찾을 수 없다 */
+export const itemId = (row: MarketRow): number | undefined => +(/^(\d+)-/.exec(row.id)?.[1] ?? 0) || undefined;
+
+const texts = new Map<number, Promise<ItemText>>();
+
+/** 게임에서 보이는 물건 설명. 한 번 읽은 것은 페이지를 닫을 때까지 다시 쓴다 */
+export function fetchItemText(id: number): Promise<ItemText> {
+  const hit = texts.get(id);
+  if (hit) return hit;
+  const load = call<{ ToolTip?: string | null }[] | null>(store.get<string>(store.KEY.apiKey) ?? '', '/markets/items/' + id).catch((e: unknown) => {
+    throw e instanceof HttpError ? new Error('이 물건의 설명을 불러오지 못했습니다.') : e;
+  }).then((all) => {
+    const text = parseTooltip(all?.find((x) => x.ToolTip)?.ToolTip);
+    if (!text.blocks.length && !text.head.length) throw new Error('이 물건은 설명이 없습니다.');
+    return text;
+  });
+  texts.set(id, load);
+  load.catch(() => texts.delete(id));
+  return load;
+}

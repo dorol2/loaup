@@ -35,6 +35,7 @@ const (
 	rosterTTL    = 30 * time.Minute
 	marketTTL    = 10 * time.Minute
 	optionsTTL   = 24 * time.Hour
+	tooltipTTL   = 24 * time.Hour
 )
 
 var (
@@ -99,6 +100,7 @@ func NewProxy(cfg Config) *Proxy {
 	p.mux.HandleFunc("GET /characters/{name}/siblings", p.siblings)
 	p.mux.HandleFunc("GET /markets/options", p.marketOptions)
 	p.mux.HandleFunc("POST /markets/items", p.marketItems)
+	p.mux.HandleFunc("GET /markets/items/{id}", p.marketItem)
 	if cfg.Store != nil && cfg.CollectToken != "" {
 		collector := p.visitor
 		if cfg.CollectKey != "" && cfg.CollectKey != cfg.Key {
@@ -168,6 +170,16 @@ func (p *Proxy) siblings(w http.ResponseWriter, r *http.Request) {
 
 func (p *Proxy) marketOptions(w http.ResponseWriter, r *http.Request) {
 	p.serve(w, r, "/markets/options", nil, optionsTTL)
+}
+
+// marketItem은 물건 설명을 준다. 함께 오는 일별 시세는 하루 늦을 수 있어 사이트에서 쓰지 않는다.
+func (p *Proxy) marketItem(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.NotFound(w, r)
+		return
+	}
+	p.serve(w, r, fmt.Sprintf("/markets/items/%d", id), nil, tooltipTTL)
 }
 
 type marketQuery struct {

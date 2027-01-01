@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { fetchTracked } from '../../lib/api/market';
+import { fetchTracked, type Tracked } from '../../lib/api/market';
 import { REWARD_POWER } from '../../lib/data';
 import { gold, nf } from '../../lib/format';
 import { CORE, OWN_NAMES, isPlenty, setOwn, togglePlenty } from '../../lib/refine';
@@ -7,19 +7,16 @@ import { reach, spend } from '../../lib/spend';
 import type { AppState, Materials } from '../../lib/types';
 import type { Update } from '../../useApp';
 import { NumberField, Section } from '../fields';
+import { ItemIcon } from '../ItemIcon';
 
 const QUICK = [200000, 500000, 1000000, 3000000, 5000000, 10000000];
 const ORDER = [CORE.a, CORE.b, 0, 1, 2, 3, 4]; // 자주 쓰는 마력핵부터
 
-/** 거래소의 물건 그림. 저장소에 두지 않고 공식 서버의 그림을 그대로 불러온다. 없거나 못 불러오면 letter를 대신 적는다 */
-function ItemIcon({ src, letter = '' }: { src?: string; letter?: string }) {
-  const [failed, setFailed] = useState(false);
-  if (src && !failed) return <span className="icon"><img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} /></span>;
-  return letter ? <span className="icon blank" aria-hidden="true">{letter}</span> : null;
-}
+type Icons = Map<string, Tracked>;
+const shown = (x?: Tracked) => ({ src: x?.icon, item: x?.id, name: x?.name });
 
 /** 가진 귀속 재료. 평소에는 한 줄로 접어 둔다 */
-function Owned({ mat, icons, update }: { mat: Materials; icons: Map<string, string | undefined>; update: Update }) {
+function Owned({ mat, icons, update }: { mat: Materials; icons: Icons; update: Update }) {
   const [open, setOpen] = useState(false);
   const has = ORDER.filter((k) => isPlenty(mat, k) || mat.own[k] > 0);
   const change = (f: (m: Materials) => Materials) => update((s) => ({ ...s, mat: f(s.mat) }));
@@ -29,7 +26,7 @@ function Owned({ mat, icons, update }: { mat: Materials; icons: Map<string, stri
         <span>
           <b>귀속 재료</b>
           {open ? <small>가진 만큼 비용에서 뺍니다.</small> : has.length
-            ? <span className="has">{has.map((k) => <span key={k}><ItemIcon src={icons.get(OWN_NAMES[k])} /><span className={icons.get(OWN_NAMES[k]) ? 'sr' : undefined}>{OWN_NAMES[k]} </span>{isPlenty(mat, k) ? '넉넉' : nf.format(mat.own[k])}</span>)}</span>
+            ? <span className="has">{has.map((k) => <span key={k}><ItemIcon src={icons.get(OWN_NAMES[k])?.icon} /><span className={icons.get(OWN_NAMES[k])?.icon ? 'sr' : undefined}>{OWN_NAMES[k]} </span>{isPlenty(mat, k) ? '넉넉' : nf.format(mat.own[k])}</span>)}</span>
             : <small>없음 (전부 사는 값으로 계산)</small>}
         </span>
         <i aria-hidden="true">{open ? '접기' : '고치기'}</i>
@@ -38,7 +35,7 @@ function Owned({ mat, icons, update }: { mat: Materials; icons: Map<string, stri
         <div id="ownlist">
           {ORDER.map((k) => (
             <div key={k}>
-              <label htmlFor={`own-${k}`}><ItemIcon src={icons.get(OWN_NAMES[k])} />{OWN_NAMES[k]}</label>
+              <div className="mat"><ItemIcon {...shown(icons.get(OWN_NAMES[k]))} /><label htmlFor={`own-${k}`}>{OWN_NAMES[k]}</label></div>
               <NumberField id={`own-${k}`} on="blur" step={1} value={isPlenty(mat, k) ? null : mat.own[k] || null} placeholder={isPlenty(mat, k) ? '넉넉' : '0'} onCommit={(v) => change((m) => setOwn(m, k, v))} />
               <button type="button" aria-label={`${OWN_NAMES[k]} 넉넉함`} aria-pressed={isPlenty(mat, k)} onClick={() => change((m) => togglePlenty(m, k))}>넉넉</button>
             </div>
@@ -57,10 +54,10 @@ export function SpendPlan({ st, input, update }: { st: AppState; input: AppState
   const target = goal(st);
   const r = useMemo(() => (power ? reach(st, target) : spend(st, st.budget)), [st, power, target]);
   const set = (part: Partial<AppState>) => update((s) => ({ ...s, ...part }));
-  const [icons, setIcons] = useState(new Map<string, string | undefined>());
+  const [icons, setIcons] = useState<Icons>(new Map());
   useEffect(() => {
     let alive = true;
-    void fetchTracked().then((list) => alive && setIcons(new Map(list.map((x) => [x.name, x.icon]))));
+    void fetchTracked().then((list) => alive && setIcons(new Map(list.map((x) => [x.name, x]))));
     return () => { alive = false; };
   }, []);
   const asPower = input.seek === 'power';
@@ -105,7 +102,7 @@ export function SpendPlan({ st, input, update }: { st: AppState; input: AppState
               <ol id="spendrows" aria-label="할 일">
                 {r.rows.map((x) => (
                   <li key={x.name}>
-                    <ItemIcon src={picture(x.item)} letter={x.name[0]} />
+                    <ItemIcon {...shown(picture(x.item))} letter={x.name[0]} />
                     <div><b>{x.name}</b>{x.detail && <small>{x.detail}</small>}</div>
                     <span className="gain">+{nf.format(+x.points.toFixed(1))}</span>
                     <span>{gold(x.cost)}<small className="sr"> 골드</small></span>
@@ -119,7 +116,7 @@ export function SpendPlan({ st, input, update }: { st: AppState; input: AppState
               {r.buy.length > 0 && (
                 <div id="buy">
                   <h3>거래소에서 살 것</h3>
-                  <ul>{r.buy.map((x) => <li key={x.name}><ItemIcon src={icons.get(x.name)} />{x.name} <b>{nf.format(x.count)}개</b></li>)}</ul>
+                  <ul>{r.buy.map((x) => <li key={x.name}><ItemIcon {...shown(icons.get(x.name))} />{x.name} <b>{nf.format(x.count)}개</b></li>)}</ul>
                 </div>
               )}
               <p className="note">비용은 평균입니다. 보석과 연마에 쓸 장비는 살 것에 넣지 않았고, 아래 전체 후보에서 숨긴 것은 빼고 골랐습니다.</p>
