@@ -24,7 +24,7 @@ npm run build    # 타입 검사 후 dist/ 생성
 | `src/App.tsx` | 탭마다 어떤 화면을 보일지 |
 | `src/useApp.ts` | 화면이 함께 쓰는 상태, 불러오기와 저장 |
 | `src/components/layout/` | 맨 위 탭과 캐릭터 검색 |
-| `src/components/<탭>/` | 탭별 화면. `me` 내 캐릭터, `up` 추천, `infuse` 마력 주입, `refine` 재련, `table` 표, `roster` 원정대, `market` 거래소 |
+| `src/components/<탭>/` | 탭별 화면. `me` 내 캐릭터, `up` 추천, `infuse` 마력 주입, `refine` 재련, `table` 표, `roster` 원정대, `market` 거래소, `compass` 황금 나침반 |
 | `src/components/fields.tsx` | 여러 탭이 함께 쓰는 입력칸과 묶음 |
 | `src/components/ItemIcon.tsx` | 물건 그림과 마우스를 올리면 나오는 설명 |
 | `src/lib/api/http.ts` | 공식 API와 중계 서버 호출, 캐시 |
@@ -45,6 +45,8 @@ npm run build    # 타입 검사 후 dist/ 생성
 | `src/lib/recommend.ts` | 스펙업 후보와 순위, 적용과 되돌리기 |
 | `src/lib/spend.ts` | 쓸 골드나 목표 전투력에 맞춘 조합 |
 | `src/lib/market.ts` | 거래소 즐겨찾기와 최근 검색 |
+| `src/lib/compass.ts` | 황금 나침반 보상 수량과 골드 가치, 고를 것 |
+| `src/lib/capture.ts` | 나침반 보상 화면 캡처 읽기. 견본은 `captureData.ts` |
 | `src/lib/people.ts` | 캐릭터 즐겨찾기와 최근에 본 캐릭터 |
 | `src/lib/history.ts` | 저장한 시세를 표와 그래프로 정리 |
 

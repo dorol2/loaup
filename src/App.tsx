@@ -7,7 +7,8 @@ import { CharacterStatus } from './components/me/CharacterStatus';
 import { EffectSummary } from './components/me/EffectSummary';
 import { GemCompare } from './components/up/GemCompare';
 import { GoalTable } from './components/infuse/GoalTable';
-import { Header, Screens, TABS, type Tab } from './components/layout/Header';
+import { Compass } from './components/compass/Compass';
+import { Header, SCREENS, Screens, TABS, isScreen, type Tab } from './components/layout/Header';
 import { InfusionDetail } from './components/infuse/InfusionDetail';
 import { MarketSearch } from './components/market/MarketSearch';
 import { Notes } from './components/table/Notes';
@@ -23,7 +24,7 @@ import { Settings } from './components/me/Settings';
 import { marginal } from './lib/power';
 import { useApp } from './useApp';
 
-const currentTab = (): Tab => location.hash === '#market' ? 'market' : TABS.find(([id]) => '#' + id === location.hash)?.[0] ?? 'me';
+const currentTab = (): Tab => [...TABS, ...SCREENS].find(([id]) => '#' + id === location.hash)?.[0] ?? 'me';
 
 function useTab(): Tab {
   const [tab, setTab] = useState(currentTab);
@@ -47,7 +48,7 @@ export function App() {
   return (
     <>
       <Screens tab={tab} />
-      {tab !== 'market' && <Header app={app} tab={tab} />}
+      {!isScreen(tab) && <Header app={app} tab={tab} />}
       {/* 고치는 중인 내용이 탭을 옮겨도 남도록 숨기기만 한다 */}
       <main hidden={tab !== 'me'}>
         <CharacterStatus app={app}>
@@ -83,6 +84,7 @@ export function App() {
       {tab === 'roster' && <main><Roster app={app} /></main>}
       {/* 다른 탭에 다녀와도 검색 결과가 남는다 */}
       <main hidden={tab !== 'market'}><MarketSearch app={app} active={tab === 'market'} /></main>
+      <main hidden={tab !== 'compass'}><Compass st={st} active={tab === 'compass'} /></main>
       {tab === 'table' && (
         <main>
           <OptionTables env={marginal(st)} cp={st.h.cp} sup={st.h.sup} />

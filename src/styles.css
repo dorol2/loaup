@@ -334,3 +334,40 @@ button.icon { min-height: 0; padding: 0; border: 0; cursor: help; }
 .itemtip .head { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
 .itemtip .head img { flex: none; width: 52px; height: 52px; border-radius: 4px; background: #2b2933; }
 .itemtip > p:not(.name), .itemtip > div:not(.head) { margin-top: 10px; }
+
+/* 황금 나침반 */
+.paste { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 20px; padding: 16px 20px; background: #fff; border: 2px dashed var(--accent-light); border-radius: 10px; }
+.paste > div { flex: 1 1 240px; }
+.paste p + p { margin-top: 2px; font-size: 14px; color: var(--soft); }
+.paste p + p.unread { color: var(--warn); }
+kbd { font: inherit; font-size: 14px; padding: 1px 7px; border: 1px solid #cfcad9; border-bottom-width: 2px; border-radius: 5px; background: var(--tint); }
+.set { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 20px; margin: 18px 0 8px; }
+.set label:not(.check) { flex: 0 1 190px; }
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; margin-top: 10px; }
+.slots .cell { display: flex; flex-direction: column; }
+.slots .h { display: flex; align-items: center; gap: 8px; }
+.slots .h .icon { width: 40px; height: 40px; }
+.slots select { min-height: 40px; }
+.slots .amt { min-height: 30px; margin: 8px 0; font-size: 18px; }
+.slots .amt small { font-size: 13px; font-weight: 400; color: var(--soft); }
+.slots .ask { border-color: var(--warn); }
+.slots .ask .h > :last-child { color: var(--warn); font-weight: 600; }
+.slots .ok { min-height: 36px; margin-top: 6px; padding: 0 6px; font-size: 14px; }
+.ns { display: flex; gap: 4px; margin-top: auto; }
+.ns button { flex: 1; min-height: 36px; padding: 0; border-color: transparent; background: #eeecf3; font-size: 14px; font-weight: 400; }
+.ns button[aria-pressed='true']:not(.primary) { background: var(--accent); color: #fff; box-shadow: none; }
+#compass .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+#compass .pick .icon { width: 52px; height: 52px; }
+#compass .big { flex: 1 1 200px; font-size: clamp(20px, 3vw, 27px); line-height: 1.35; }
+#compass table { font-size: 16px; }
+#compass td b { color: var(--ink); }
+#compass .on td { background: #f3f0f9; }
+#compass .item .icon.blank { background: #e9e5f3; }
+#compass .each { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
+#compass .each input { width: 96px; min-height: 36px; margin: 0; text-align: right; font-size: 15px; }
+@media (max-width: 480px) {
+  .slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .screens a { padding-inline: 4px; font-size: 15px; white-space: nowrap; }
+  #compass .each { flex-direction: column; align-items: flex-end; gap: 2px; }
+  #compass .each input { width: 76px; }
+}

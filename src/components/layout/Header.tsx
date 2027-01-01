@@ -6,7 +6,10 @@ import { CharacterSearch, LoadMessage, People } from './CharacterSearch';
 import { JobMark, PowerGain, round } from '../fields';
 
 export const TABS = [['me', '내 캐릭터'], ['up', '추천'], ['infuse', '마력 주입'], ['refine', '재련'], ['table', '수치표'], ['roster', '원정대']] as const;
-export type Tab = (typeof TABS)[number][0] | 'market';
+/** 캐릭터 메뉴와 따로 있는 화면 */
+export const SCREENS = [['market', '거래소 검색'], ['compass', '황금 나침반']] as const;
+export type Tab = (typeof TABS)[number][0] | (typeof SCREENS)[number][0];
+export const isScreen = (tab: Tab) => SCREENS.some(([id]) => id === tab);
 
 /** 캐릭터 화면의 모든 탭에서 보이는 이름, 전투력, 캐릭터 조회, 탭 */
 export function Header({ app, tab }: { app: AppModel; tab: Tab }) {
@@ -55,8 +58,8 @@ export function Header({ app, tab }: { app: AppModel; tab: Tab }) {
 /** 맨 위 화면 탭. 캐릭터는 마지막에 보던 탭으로 돌아간다 */
 export function Screens({ tab }: { tab: Tab }) {
   const [last, setLast] = useState<Tab>('me');
-  if (tab !== 'market' && tab !== last) setLast(tab);
-  const links = [[last, '캐릭터 확인', tab !== 'market'], ['market', '거래소 검색', tab === 'market']] as const;
+  if (!isScreen(tab) && tab !== last) setLast(tab);
+  const links = [[last, '캐릭터 확인', !isScreen(tab)] as const, ...SCREENS.map(([id, name]) => [id, name, tab === id] as const)];
   return (
     <nav className="screens" aria-label="화면">
       <div className="in">

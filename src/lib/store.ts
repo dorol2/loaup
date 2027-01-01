@@ -14,6 +14,8 @@ export const KEY = {
   marketItems: 'items',
   marketItemsShown: 'itemsShown',
   marketSearches: 'searches',
+  compassPrices: 'compassPrices',
+  compassIcons: 'compassIcons',
   // API에서 받아 둔 것
   roster: 'roster',
   powers: 'powers',
