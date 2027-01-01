@@ -1,10 +1,16 @@
 import { expect, it } from 'vitest';
-import { amountOf, goldPerPercent, gradeFor, rank, stageFor, worthOf, type Setting } from './compass';
+import { amountOf, goldPerPercent, gradeFor, rank, stageFor, weekOf, worthOf, type Setting } from './compass';
 import { st } from './sample';
 import type { AppState } from './types';
 
 const set: Setting = { stage: 6, grade: { armor: '전설', accessory: '유물' }, prices: {} };
 const one = (kind: string, special = false) => ({ kind, special });
+
+it('보상은 수요일 06시에 바뀐다', () => {
+  const at = (s: string) => weekOf(Date.parse(s + '+09:00'));
+  expect(at('2027-01-06T05:59')).toBe(at('2026-12-30T06:00'));
+  expect(at('2027-01-06T06:00')).toBe(at('2026-12-30T06:00') + 1);
+});
 
 it('단계별 수량', () => {
   expect(amountOf('장신구 마력핵', 6, true).count).toBe(84); // 2027-01-02 홍차향 캡처의 x84

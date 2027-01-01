@@ -356,6 +356,8 @@ kbd { font: inherit; font-size: 14px; padding: 1px 7px; border: 1px solid #cfcad
 .ns { display: flex; gap: 4px; margin-top: auto; }
 .ns button { flex: 1; min-height: 36px; padding: 0; border-color: transparent; background: #eeecf3; font-size: 14px; font-weight: 400; }
 .ns button[aria-pressed='true']:not(.primary) { background: var(--accent); color: #fff; box-shadow: none; }
+.got { display: flex; align-items: baseline; gap: 12px; }
+.got button { min-height: 32px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 400; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 #compass .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 #compass .pick .icon { width: 52px; height: 52px; }
 #compass .big { flex: 1 1 200px; font-size: clamp(20px, 3vw, 27px); line-height: 1.35; }

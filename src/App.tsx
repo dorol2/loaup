@@ -81,10 +81,11 @@ export function App() {
           <RefineSettings state={app.state} update={update} />
         </main>
       )}
+      {/* 보상은 캐릭터마다 따로라 캐릭터가 바뀌면 새로 연다 */}
+      {tab === 'compass' && <main><Compass key={app.loadedName} st={st} name={app.state.h.demo ? '' : app.loadedName} /></main>}
       {tab === 'roster' && <main><Roster app={app} /></main>}
       {/* 다른 탭에 다녀와도 검색 결과가 남는다 */}
       <main hidden={tab !== 'market'}><MarketSearch app={app} active={tab === 'market'} /></main>
-      <main hidden={tab !== 'compass'}><Compass st={st} active={tab === 'compass'} /></main>
       {tab === 'table' && (
         <main>
           <OptionTables env={marginal(st)} cp={st.h.cp} sup={st.h.sup} />

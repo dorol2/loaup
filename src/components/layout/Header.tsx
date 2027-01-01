@@ -5,9 +5,9 @@ import type { AppModel } from '../../useApp';
 import { CharacterSearch, LoadMessage, People } from './CharacterSearch';
 import { JobMark, PowerGain, round } from '../fields';
 
-export const TABS = [['me', '내 캐릭터'], ['up', '추천'], ['infuse', '마력 주입'], ['refine', '재련'], ['table', '수치표'], ['roster', '원정대']] as const;
+export const TABS = [['me', '내 캐릭터'], ['up', '추천'], ['infuse', '마력 주입'], ['refine', '재련'], ['compass', '황금 나침반'], ['table', '수치표'], ['roster', '원정대']] as const;
 /** 캐릭터 메뉴와 따로 있는 화면 */
-export const SCREENS = [['market', '거래소 검색'], ['compass', '황금 나침반']] as const;
+export const SCREENS = [['market', '거래소 검색']] as const;
 export type Tab = (typeof TABS)[number][0] | (typeof SCREENS)[number][0];
 export const isScreen = (tab: Tab) => SCREENS.some(([id]) => id === tab);
 

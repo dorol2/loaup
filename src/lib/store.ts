@@ -16,6 +16,7 @@ export const KEY = {
   marketSearches: 'searches',
   compassPrices: 'compassPrices',
   compassIcons: 'compassIcons',
+  compassRoster: 'compassRoster',
   // API에서 받아 둔 것
   roster: 'roster',
   powers: 'powers',
@@ -33,6 +34,7 @@ export const KEY_OF = {
   memo: (name: string) => `memo:${name}` as const,
   /** api/character.ts의 CharacterData 모양이 바뀌면 숫자를 올린다 */
   character: (name: string) => `char10:${name}` as const,
+  compass: (name: string) => `compass:${name}` as const,
   market: (engravings: string) => `extra:${engravings}` as const,
 };
 

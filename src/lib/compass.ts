@@ -182,5 +182,30 @@ export function rank(st: AppState, set: Setting, rewards: (Reward | null)[], pic
   return [...out, ...order().map(({ w, slot }) => ({ ...w, slot, pick: false }))];
 }
 
+const WEEK = 7 * 24 * 60 * 60_000;
+/** 수요일 06시(한국 시간)에 바뀌는 주 번호 */
+export const weekOf = (t: number) => Math.floor((t - Date.UTC(2026, 11, 29, 21)) / WEEK);
+
+/** 나온 보상 한 벌. 단계와 등급이 없으면 캐릭터로 짐작한다 */
+export interface Board {
+  slots: { reward: Reward | null; image?: string; look?: string; ask?: boolean }[];
+  blessing: boolean;
+  stage?: number;
+  armor?: string;
+  accessory?: string;
+}
+export const emptySlots = (n: number): Board['slots'] => Array.from({ length: n }, () => ({ reward: null }));
+export const emptyBoard = (side: Side): Board => ({ slots: emptySlots(SLOT_COUNT[side]), blessing: false });
+/** 캐릭터 보상은 캐릭터마다, 원정대 보상은 하나만 둔다 */
+const boardKey = (side: Side, name: string) => (side === 'roster' ? store.KEY.compassRoster : store.KEY_OF.compass(name));
+/** 지난주에 저장한 보상은 이미 사라진 것이라 비운다 */
+export function loadBoard(side: Side, name: string, now = Date.now()): Board {
+  const saved = store.get<Board & { week: number }>(boardKey(side, name));
+  if (saved?.week !== weekOf(now)) return emptyBoard(side);
+  const { week: _, ...board } = saved;
+  return board;
+}
+export const saveBoard = (side: Side, name: string, board: Board, now = Date.now()) => void store.set(boardKey(side, name), { ...board, week: weekOf(now) });
+
 export const loadPrices = (): Record<string, number> => store.get<Record<string, number>>(store.KEY.compassPrices) ?? {};
 export const savePrices = (x: Record<string, number>) => void store.set(store.KEY.compassPrices, x);
