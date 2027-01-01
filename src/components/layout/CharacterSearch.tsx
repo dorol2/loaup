@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AppModel } from '../useApp';
+import type { AppModel } from '../../useApp';
 
 /** 모든 탭 위에 있는 캐릭터 조회 칸 */
 export function CharacterSearch({ app }: { app: AppModel }) {

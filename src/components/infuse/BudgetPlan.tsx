@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
-import { marginal } from '../lib/power';
-import { CORES_PER_INFUSE, INFUSE_GOLD, SLOTS } from '../lib/data';
-import { gold, nf, points } from '../lib/format';
-import { boundEnv, planBudget } from '../lib/infusion';
-import type { AppState } from '../lib/types';
-import type { Update } from '../useApp';
-import { NumberField, Section } from './fields';
+import { marginal } from '../../lib/power';
+import { CORES_PER_INFUSE, INFUSE_GOLD, SLOTS } from '../../lib/data';
+import { gold, nf, points } from '../../lib/format';
+import { boundEnv, planBudget } from '../../lib/infusion';
+import type { AppState } from '../../lib/types';
+import type { Update } from '../../useApp';
+import { NumberField, Section } from '../fields';
 
 export function BudgetPlan({ st, input, update }: { st: AppState; input: AppState; update: Update }) {
   const plans = useMemo(() => {

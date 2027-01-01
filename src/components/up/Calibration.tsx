@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { points } from '../lib/format';
-import { GAIN_KINDS, calibrate, candidates } from '../lib/recommend';
-import type { AppState, GainKind } from '../lib/types';
-import type { Update } from '../useApp';
-import { Section, Select } from './fields';
+import { points } from '../../lib/format';
+import { GAIN_KINDS, calibrate, candidates } from '../../lib/recommend';
+import type { AppState, GainKind } from '../../lib/types';
+import type { Update } from '../../useApp';
+import { Section, Select } from '../fields';
 
 /** 게임에서 본 전투력 증가로 추정치를 맞춘다 */
 export function Calibration({ st, update }: { st: AppState; update: Update }) {

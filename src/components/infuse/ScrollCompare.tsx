@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { GRADE_NAMES, SLOTS, optionName } from '../lib/data';
-import { gold, points, times, toPoints } from '../lib/format';
-import { SCROLL_SLOTS, bestScroll, directCost, scrollOffers } from '../lib/recommend';
-import type { AppState } from '../lib/types';
-import { Section, Select } from './fields';
+import { GRADE_NAMES, SLOTS, optionName } from '../../lib/data';
+import { gold, points, times, toPoints } from '../../lib/format';
+import { SCROLL_SLOTS, bestScroll, directCost, scrollOffers } from '../../lib/recommend';
+import type { AppState } from '../../lib/types';
+import { Section, Select } from '../fields';
 
 const lineName = (id: number, sup?: boolean) => (id >= 20 ? '방어력' : `${optionName(Math.floor(id / 5), sup)} ${GRADE_NAMES[id % 5]}`);
 

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { nf } from '../lib/format';
-import type { AppModel } from '../useApp';
-import { JobMark, Section } from './fields';
+import { nf } from '../../lib/format';
+import type { AppModel } from '../../useApp';
+import { JobMark, Section } from '../fields';
 
 /** 원정대 캐릭터의 아이템 레벨과 전투력. 고르면 그 캐릭터를 불러온다 */
 export function Roster({ app }: { app: AppModel }) {

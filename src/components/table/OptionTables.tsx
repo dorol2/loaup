@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { PHASES, POLISH, optionName, shownBase, type PolishKey } from '../lib/data';
-import { nf, points } from '../lib/format';
-import { lineValue, phaseMultiplier } from '../lib/infusion';
-import { polishLineGain } from '../lib/polish';
-import type { Env, SlotKind } from '../lib/types';
-import { Section, Select } from './fields';
+import { PHASES, POLISH, optionName, shownBase, type PolishKey } from '../../lib/data';
+import { nf, points } from '../../lib/format';
+import { lineValue, phaseMultiplier } from '../../lib/infusion';
+import { polishLineGain } from '../../lib/polish';
+import type { Env, SlotKind } from '../../lib/types';
+import { Section, Select } from '../fields';
 
 const PARTS: [PolishKey, string][] = [
   ['w12', '무기·완갑·성물·인장 1·2·4번째'], ['w35', '무기·완갑·성물·인장 3·5번째'],

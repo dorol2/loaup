@@ -1,8 +1,8 @@
-import { ENV_FIELDS } from '../lib/data';
-import type { Env } from '../lib/types';
-import type { AppModel } from '../useApp';
+import { ENV_FIELDS } from '../../lib/data';
+import type { Env } from '../../lib/types';
+import type { AppModel } from '../../useApp';
 import { ApiKey } from './ApiKey';
-import { NumberField, Section, Select } from './fields';
+import { NumberField, Section, Select } from '../fields';
 
 export function Settings({ app }: { app: AppModel }) {
   const { update, state: { e: env } } = app;

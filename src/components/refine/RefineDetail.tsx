@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { REFINE_PARTS } from '../lib/data';
-import { gold, nf } from '../lib/format';
-import { MATERIALS, baseRate, boostLabel, boosterName, isPlenty, refineRange, type BoostMode, type RefinePlan } from '../lib/refine';
-import type { AppState } from '../lib/types';
-import type { Update } from '../useApp';
-import { NumberField, Section, Select } from './fields';
+import { REFINE_PARTS } from '../../lib/data';
+import { gold, nf } from '../../lib/format';
+import { MATERIALS, baseRate, boostLabel, boosterName, isPlenty, refineRange, type BoostMode, type RefinePlan } from '../../lib/refine';
+import type { AppState } from '../../lib/types';
+import type { Update } from '../../useApp';
+import { NumberField, Section, Select } from '../fields';
 
 const MODES: BoostMode[] = ['best', 'none', 'always'];
 const FIRST = 15;

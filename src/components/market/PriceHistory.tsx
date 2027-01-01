@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { fetchHistory, type PriceHistory as History } from '../lib/api/market';
-import { nf } from '../lib/format';
-import { dayPoints, dayRows, kstDay, kstHour, kstTime, timeRows, versusWeek } from '../lib/history';
+import { fetchHistory, type PriceHistory as History } from '../../lib/api/market';
+import { nf } from '../../lib/format';
+import { dayPoints, dayRows, kstDay, kstHour, kstTime, timeRows, versusWeek } from '../../lib/history';
 import { PriceChart } from './PriceChart';
 
 const price = (n: number | null) => (n == null ? '–' : nf.format(+n.toFixed(1)));

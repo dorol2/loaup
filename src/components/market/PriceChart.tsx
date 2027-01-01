@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { nf } from '../lib/format';
-import { dayTicks, hourTicks, kstDay, kstHour, kstTime, priceTicks, segments, type Point } from '../lib/history';
+import { nf } from '../../lib/format';
+import { dayTicks, hourTicks, kstDay, kstHour, kstTime, priceTicks, segments, type Point } from '../../lib/history';
 
 const H = 220;
 const TOP = 14;

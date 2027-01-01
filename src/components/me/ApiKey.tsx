@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { AppModel } from '../useApp';
+import type { AppModel } from '../../useApp';
 
 /** 공용 서버 대신 쓸 자기 키 */
 export function ApiKey({ app }: { app: AppModel }) {

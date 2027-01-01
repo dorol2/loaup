@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { expectedPower } from '../lib/recommend';
-import { isEdited } from '../lib/state';
-import type { AppModel } from '../useApp';
+import { expectedPower } from '../../lib/recommend';
+import { isEdited } from '../../lib/state';
+import type { AppModel } from '../../useApp';
 import { CharacterSearch, LoadMessage, People } from './CharacterSearch';
-import { JobMark, PowerGain, round } from './fields';
+import { JobMark, PowerGain, round } from '../fields';
 
 export const TABS = [['me', '내 캐릭터'], ['up', '추천'], ['infuse', '마력 주입'], ['refine', '재련'], ['table', '수치표'], ['roster', '원정대']] as const;
 export type Tab = (typeof TABS)[number][0] | 'market';

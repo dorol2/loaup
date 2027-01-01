@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { gold, points, toPoints } from '../lib/format';
-import { BONUS, GEAR, MAX_POLISH, gearGain, gradesOf, itemLevel, polishCost, stageOf } from '../lib/polish';
-import type { AppState } from '../lib/types';
-import { NumberField, Section, Select } from './fields';
+import { gold, points, toPoints } from '../../lib/format';
+import { BONUS, GEAR, MAX_POLISH, gearGain, gradesOf, itemLevel, polishCost, stageOf } from '../../lib/polish';
+import type { AppState } from '../../lib/types';
+import { NumberField, Section, Select } from '../fields';
 
 /** 장비 연마 한 단계와 5단계까지의 전투력 증가 */
 export function PolishTable({ st }: { st: AppState }) {

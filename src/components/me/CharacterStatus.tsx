@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { GRADE_NAMES, OPTION_NAMES, PHASES, REFINE_PARTS, SLOTS, optionName } from '../lib/data';
-import { nf } from '../lib/format';
-import { BONUS, GEAR, LINE_STEPS, MAX_POLISH, gearLines, gradesOf, itemLevel, lineName, lineOptions, stageOf } from '../lib/polish';
-import { expectedPower } from '../lib/recommend';
-import { characterOf, isEdited, resetCharacter, slotKey, withCharacter } from '../lib/state';
-import type { Character, PolishGear } from '../lib/types';
-import type { AppModel } from '../useApp';
-import { NumberField, PowerGain, Select } from './fields';
+import { GRADE_NAMES, OPTION_NAMES, PHASES, REFINE_PARTS, SLOTS, optionName } from '../../lib/data';
+import { nf } from '../../lib/format';
+import { BONUS, GEAR, LINE_STEPS, MAX_POLISH, gearLines, gradesOf, itemLevel, lineName, lineOptions, stageOf } from '../../lib/polish';
+import { expectedPower } from '../../lib/recommend';
+import { characterOf, isEdited, resetCharacter, slotKey, withCharacter } from '../../lib/state';
+import type { Character, PolishGear } from '../../lib/types';
+import type { AppModel } from '../../useApp';
+import { NumberField, PowerGain, Select } from '../fields';
 
 const GEM_LEVELS = [12, 11, 10, 9, 8, 7, 6, 5];
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Section } from './fields';
+import { Section } from '../fields';
 
 const Out = ({ href, children }: { href: string; children: ReactNode }) => (
   <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>

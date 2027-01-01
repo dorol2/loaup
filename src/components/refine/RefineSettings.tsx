@@ -1,8 +1,8 @@
-import { REFINE_PARTS } from '../lib/data';
-import { MATERIALS, isPlenty, setOwn } from '../lib/refine';
-import type { AppState } from '../lib/types';
-import type { Update } from '../useApp';
-import { NumberField, Section } from './fields';
+import { REFINE_PARTS } from '../../lib/data';
+import { MATERIALS, isPlenty, setOwn } from '../../lib/refine';
+import type { AppState } from '../../lib/types';
+import type { Update } from '../../useApp';
+import { NumberField, Section } from '../fields';
 
 const replace = (list: number[], i: number, v: number) => list.map((x, j) => (j === i ? v : x));
 

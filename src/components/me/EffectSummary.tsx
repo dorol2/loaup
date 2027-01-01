@@ -1,9 +1,9 @@
-import { nf } from '../lib/format';
-import { SOURCES, effects } from '../lib/effects';
-import { gearLines, polishEffects } from '../lib/polish';
-import { characterOf } from '../lib/state';
-import type { AppState, Character } from '../lib/types';
-import { Section } from './fields';
+import { nf } from '../../lib/format';
+import { SOURCES, effects } from '../../lib/effects';
+import { gearLines, polishEffects } from '../../lib/polish';
+import { characterOf } from '../../lib/state';
+import type { AppState, Character } from '../../lib/types';
+import { Section } from '../fields';
 
 /** 장비, 보석, 아크 그리드에 흩어진 효과의 합계 */
 export function EffectSummary({ st }: { st: AppState }) {

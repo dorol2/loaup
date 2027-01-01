@@ -1,9 +1,9 @@
-import { gold, nf } from '../lib/format';
-import { keepPlan, undoLast } from '../lib/recommend';
-import { resetCharacter } from '../lib/state';
-import type { AppState } from '../lib/types';
-import type { Update } from '../useApp';
-import { Section, TagMark } from './fields';
+import { gold, nf } from '../../lib/format';
+import { keepPlan, undoLast } from '../../lib/recommend';
+import { resetCharacter } from '../../lib/state';
+import type { AppState } from '../../lib/types';
+import type { Update } from '../../useApp';
+import { Section, TagMark } from '../fields';
 
 /** 적용한 스펙업 목록과 되돌리기 */
 export function Plan({ st, update }: { st: AppState; update: Update }) {

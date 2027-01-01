@@ -1,9 +1,9 @@
 import { Fragment, useMemo, useState } from 'react';
-import { gold, nf, points, toPoints } from '../lib/format';
-import { TAGS, applyById, grouped, isReady, type Candidate } from '../lib/recommend';
-import type { AppState, Tag } from '../lib/types';
-import type { Update } from '../useApp';
-import { TAG_LABEL, NumberField, Section, Select, TagMark } from './fields';
+import { gold, nf, points, toPoints } from '../../lib/format';
+import { TAGS, applyById, grouped, isReady, type Candidate } from '../../lib/recommend';
+import type { AppState, Tag } from '../../lib/types';
+import type { Update } from '../../useApp';
+import { TAG_LABEL, NumberField, Section, Select, TagMark } from '../fields';
 
 const KINDS = ['아크 그리드', '연마', '보석', '각인', '재련'].map((x) => [x, x] as const);
 

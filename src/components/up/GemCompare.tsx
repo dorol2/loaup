@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { points, toPoints } from '../lib/format';
-import { CORE_GRADES, CORE_NAMES, CORE_WILL, GEMS_PER_CORE, GEM_TYPES, gemEffects, gemSwap, gemTypesOf } from '../lib/grid';
-import type { AppState, GridCore, GridGem } from '../lib/types';
-import type { Update } from '../useApp';
-import { NumberField, Section, Select } from './fields';
+import { points, toPoints } from '../../lib/format';
+import { CORE_GRADES, CORE_NAMES, CORE_WILL, GEMS_PER_CORE, GEM_TYPES, gemEffects, gemSwap, gemTypesOf } from '../../lib/grid';
+import type { AppState, GridCore, GridGem } from '../../lib/types';
+import type { Update } from '../../useApp';
+import { NumberField, Section, Select } from '../fields';
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => [from + i, String(from + i)] as const);
 const LEVELS = range(0, 5);
