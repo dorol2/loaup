@@ -375,9 +375,8 @@ kbd { font: inherit; font-size: 14px; padding: 1px 7px; border: 1px solid #cfcad
 }
 
 /* 레이드 컷 */
-#cuts { width: 100%; max-width: 640px; margin-top: 14px; table-layout: fixed; border-collapse: separate; border-spacing: 6px; font-size: 16px; }
-#cuts caption { padding: 0 6px 4px; text-align: left; font-size: 14px; color: var(--soft); }
-#cuts :is(th, td) { padding: 0; border: 0; background: none; text-align: center; font-size: 14px; font-weight: 400; color: var(--soft); }
-#cuts tbody th { text-align: left; padding-left: 6px; color: var(--ink); font-weight: 600; word-break: keep-all; }
-#cuts :is(button, .passed) { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: 52px; padding: 4px 2px; font-size: 16px; line-height: 1.3; }
-#cuts small { font-size: 12px; font-weight: 400; color: inherit; }
+#cuts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+#cuts:empty { display: none; }
+#cuts button { min-height: 40px; padding-inline: 14px; border-color: transparent; background: #eeecf3; font-size: 15px; font-weight: 400; }
+#cuts button[aria-pressed='true'] { background: var(--accent); color: #fff; box-shadow: none; }
+#cuts :is(b, small) { color: inherit; }

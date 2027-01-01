@@ -46,36 +46,6 @@ function Owned({ mat, icons, update }: { mat: Materials; icons: Icons; update: U
   );
 }
 
-const LEVELS = ['노말', '하드', '마스터', '나이트메어'];
-const RAIDS = ['지평의 성당', '세르카', '벨가르딘'];
-
-/** 레이드 입장에 필요한 최소 전투력. 아직 못 넘은 것을 누르면 목표가 된다 */
-function RaidCuts({ cp, goal, onPick }: { cp: number; goal: number; onPick: (x: number) => void }) {
-  return (
-    <table id="cuts">
-      <caption>레이드 입장 최소 전투력</caption>
-      <thead><tr><td />{LEVELS.map((x) => <th key={x} scope="col">{x}</th>)}</tr></thead>
-      <tbody>
-        {RAIDS.map((raid) => (
-          <tr key={raid}>
-            <th scope="row">{raid}</th>
-            {LEVELS.map((level) => {
-              const x = RAID_CUTS.find(([, name]) => name === `${raid} ${level}`)?.[0];
-              return (
-                <td key={level}>
-                  {!x ? '–' : x <= cp
-                    ? <span className="passed">{nf.format(x)}<small>입장 가능</small></span>
-                    : <button type="button" aria-label={`${raid} ${level} ${nf.format(x)}`} aria-pressed={x === goal} onClick={() => onPick(x)}>{nf.format(x)}<small>+{nf.format(Math.ceil(x - cp))}</small></button>}
-                </td>
-              );
-            })}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
 /** 쓸 골드나 목표 전투력에 맞춘 가장 좋은 조합 */
 export function SpendPlan({ st, input, update }: { st: AppState; input: AppState; update: Update }) {
   const cp = st.h.cp;
@@ -112,7 +82,12 @@ export function SpendPlan({ st, input, update }: { st: AppState; input: AppState
             {QUICK.map((x) => <button key={x} type="button" aria-pressed={x === input.budget} onClick={() => set({ budget: x })}>{gold(x)}</button>)}
           </div>}
           </div>
-          {asPower && <RaidCuts cp={cp} goal={goal(input)} onPick={(x) => set({ target: x })} />}
+          {asPower && <div id="cuts">
+            {RAID_CUTS.map(([x, raid]) => x > cp && (
+              <button key={x} type="button" aria-pressed={x === goal(input)} onClick={() => set({ target: x })}>{raid} <b>{nf.format(x)}</b> <small>+{nf.format(Math.ceil(x - cp))}</small></button>
+            ))}
+          </div>}
+          {asPower && <p className="note">{RAID_CUTS.some(([x]) => x > cp) ? '레이드 입장에 필요한 최소 전투력입니다.' : '모든 레이드의 최소 전투력을 넘었습니다. 목표를 직접 넣어 주세요.'}</p>}
           <Owned mat={input.mat} icons={icons} update={update} />
         </div>
         <div className="answer">
